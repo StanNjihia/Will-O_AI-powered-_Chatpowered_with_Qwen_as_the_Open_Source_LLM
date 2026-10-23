@@ -254,7 +254,11 @@
   @keyframes willo-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
   /* What the answer is doing while the reader waits: searching, writing,
      checking. Real stages from the server (/progress), not a timer. */
-  .willo-status{margin-left:8px;color:#5b7086;font-size:13px}
+  /* Undoes the dot styling above, which applies to every span in the bubble:
+     without this each letter was drawn as a 6px dot, one per line. */
+  .willo-typing .willo-status{display:inline;width:auto;height:auto;margin:0 0 0 8px;
+    border-radius:0;background:none;animation:none;opacity:1;
+    color:#5b7086;font-size:13px}
 
   .willo-form{flex:0 0 auto;border-top:1px solid rgba(11,34,55,.1);
     padding:10px;display:flex;gap:8px;background:#fff}

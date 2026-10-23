@@ -2,7 +2,7 @@
 REM ---------------------------------------------------------------------------
 REM Will-O -- stop the demo servers.
 REM
-REM Closes the two windows RUN-WILLO.cmd opened. Safe to run when nothing is
+REM Stops the API, widget, monitor, watcher and dashboard. Safe to run when nothing is
 REM running: it simply reports that there was nothing to stop.
 REM
 REM Ollama is left alone on purpose. It is a background app you may be using
@@ -12,19 +12,23 @@ REM ---------------------------------------------------------------------------
 setlocal
 title Will-O
 
-taskkill /FI "WINDOWTITLE eq Will-O API*" /T /F >nul 2>&1
+REM Each service is found by the command that started it, not its window
+REM title: titles change, and the old title search stopped nothing
+REM (2026-10-23). See scripts\willo_service.ps1.
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" stop api
 if errorlevel 1 (set "API=nothing to stop") else (set "API=stopped")
 
-taskkill /FI "WINDOWTITLE eq Will-O widget*" /T /F >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" stop widget
 if errorlevel 1 (set "WEB=nothing to stop") else (set "WEB=stopped")
 
-taskkill /FI "WINDOWTITLE eq Will-O monitor*" /T /F >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" stop monitor
 if errorlevel 1 (set "MON=nothing to stop") else (set "MON=stopped")
 
-taskkill /FI "WINDOWTITLE eq Will-O dashboard*" /T /F >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" stop dashboard
 if errorlevel 1 (set "DASH=nothing to stop") else (set "DASH=stopped")
 
-taskkill /FI "WINDOWTITLE eq Will-O watcher*" /T /F >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" stop watcher
 if errorlevel 1 (set "WATCH=nothing to stop") else (set "WATCH=stopped")
 
 echo.

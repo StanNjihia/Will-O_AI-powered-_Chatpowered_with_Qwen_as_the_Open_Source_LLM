@@ -20,7 +20,10 @@ if errorlevel 1 (
 )
 
 REM The monitor is what records downtime. Start it if RUN-WILLO did not.
-tasklist /FI "WINDOWTITLE eq Will-O monitor*" 2>nul | find /I "cmd.exe" >nul
+REM Looked for by the process itself, not the window title: "cmd /K" renames
+REM the window, the title check never matched, and a second monitor started
+REM beside the first, doubling every alert (2026-10-23).
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\willo_service.ps1" find monitor
 if errorlevel 1 start "Will-O monitor" "%~dp0scripts\run_monitor.cmd"
 
 echo   Opening the dashboard at http://localhost:8501
