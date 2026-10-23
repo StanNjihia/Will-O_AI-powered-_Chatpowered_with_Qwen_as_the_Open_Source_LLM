@@ -383,3 +383,35 @@
   why: the Who We Are quote began with the site menu, About Us Quick Links Meet The Board
   ask: "What is Willow Health Media?"
   not_contains: ["Quick Links", "Meet the Gang Contact Us"]
+
+# --- The second replay of the logged conversations (2026-10-23) ------------
+
+- id: named-piece-own-words
+  reported: 2026-10-23
+  why: a question naming one headline was answered with a quote after both drafts were held
+  ask: "What has Willow published about Ebola surveillance: What Kenya can learn from Rwanda, Uganda?"
+  model: true
+  kind: generated
+  first_link: ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda
+  not_contains: ["“"]
+
+- id: how-many-says-the-number-or-none
+  reported: 2026-10-23
+  why: answered with payment arrears instead of how many CHPs, or that Willow has no count
+  ask: "How many CHPs are there in Kenya?"
+  model: true
+  matches: ['\d[\d,]*\s+(?:CHPs|community health promoters)|(?:hasn.t|has not) published']
+
+- id: list-of-stories
+  reported: 2026-10-22
+  why: asked for the stories on CS Duale and got one sentence about SHA
+  ask: "What stories have we done on CS Duale?"
+  kind: topic
+  matches: ['Duale']
+
+- id: willows-people
+  reported: 2026-10-23
+  why: asked who Willow's journalists are and got the mission statement
+  ask: "Who are Willow's journalists?"
+  first_link: willowhealthmedia.org/
+  not_matches: ['For specific names']

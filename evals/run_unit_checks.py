@@ -359,6 +359,49 @@ for sentence, noise in [
 reply = smalltalk.handle("Hey Will-O, how are you doing?")
 expect("wellbeing reply says how Will-O is", "doing well" in (reply.text if reply else ""), True)
 
+# --- A question naming one piece by its headline
+from willo import summary  # noqa: E402
+for question, want in [
+    ("What has Willow published about Ebola surveillance: What Kenya can learn from Rwanda, Uganda?",
+     "Ebola surveillance: What Kenya can learn from Rwanda, Uganda"),
+    ("Tell me about Ebola: Why Kenya-Uganda border will remain open", "Ebola: Why Kenya-Uganda border will remain open"),
+    ("what does ebola why kenya uganda border will remain open say?", "Ebola: Why Kenya-Uganda border will remain open"),
+    ("What has Willow reported about Ebola in Kenya?", None),       # a subject, not a piece
+    ("cancer in nairobi", None),
+]:
+    expect(f"summary.named_piece({question!r})", summary.named_piece(question), want)
+
+# --- "How many X?" must give X's number or say Willow has none
+from willo.output_checks import check_quantity  # noqa: E402
+for answer_text, question, held in [
+    ("Willow reported that 15 counties have not paid their CHPs for nine months.", "How many CHPs are there in Kenya?", True),
+    ("Willow reported in August 2026 that Kenya has 107,800 CHPs.", "How many CHPs are there in Kenya?", False),
+    ("Willow hasn't published a national count of CHPs; it reported 15 counties owe them stipends.", "How many CHPs are there in Kenya?", False),
+    ("Willow reported that 4 new Ebola cases were detected in quarantine.", "How many Ebola cases has Kenya had?", False),
+    ("Willow reported that Kenya's health budget rose.", "How much is Kenya's health budget?", True),
+    ("Willow reported the outbreak spread fast.", "What has Willow reported about cholera?", False),   # not a quantity question
+]:
+    expect(f"check_quantity({answer_text[:45]!r}) held", bool(check_quantity(answer_text, question)), held)
+
+# --- A request for a list of pieces
+for question, want in [
+    ("What stories have we done on CS Duale?", True),
+    ("Which articles has Willow written about dialysis?", True),
+    ("List all the stories on cholera", True),
+    ("Show me all the articles about SHA", True),
+    ("What has Willow reported about SHA?", False),
+    ("How many stories about cancer has Willow covered?", False),     # a count
+]:
+    expect(f"archive.wants_list({question!r})", archive.wants_list(question), want)
+
+for question, want in [
+    ("Who are Willow's journalists?", True),
+    ("Who works at Willow?", True),
+    ("Who is on Willow's board?", True),
+    ("How can I contact Willow?", False),
+]:
+    expect(f"about_willow.asks_about_people({question!r})", about_willow.asks_about_people(question), want)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

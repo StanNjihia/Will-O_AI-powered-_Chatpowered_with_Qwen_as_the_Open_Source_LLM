@@ -74,6 +74,21 @@ def subject_of(question: str) -> list[str]:
     return [t for t in retrieve.content_terms(asked) if t not in _FRAMING]
 
 
+# A request for the LIST of pieces: "What stories have we done on CS
+# Duale?" was answered with one sentence about SHA (2026-10-22).
+_PIECES = r"(?:stories|articles|pieces|reports|videos|features|coverage|work|posts)"
+_ASKS_LIST = re.compile(
+    rf"\b(?:what|which|any)\s+{_PIECES}\b[^?]*\b(?:done|published|written|wrote|ran|run|"
+    r"covered|produced|made|posted|did|have|has)\b"
+    rf"|\b(?:list|show\s+me|give\s+me|send\s+me)\s+(?:all\s+)?(?:of\s+)?(?:the\s+|your\s+)?{_PIECES}\b"
+    rf"|\ball\s+(?:the\s+|your\s+)?{_PIECES}\s+(?:on|about|regarding)\b", re.I)
+
+
+def wants_list(question: str) -> bool:
+    """Does the reader want the list of Willow's pieces on a subject?"""
+    return bool(_ASKS_LIST.search(question or "")) and not wants_count(question)
+
+
 def wants_count(question: str) -> bool:
     return bool(_ASKS_COUNT.search(question or ""))
 

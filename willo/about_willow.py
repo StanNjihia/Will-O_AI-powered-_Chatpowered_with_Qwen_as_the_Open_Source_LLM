@@ -158,7 +158,24 @@ _ORG = re.compile(
 
 def asks_about_willow(question: str) -> bool:
     """Is this a question about Willow as an organisation?"""
-    return bool(_ORG.search(question or ""))
+    return bool(_ORG.search(question or "")) or asks_about_people(question)
+
+
+# The people at Willow: answered from the team pages (Team, Meet the Gang,
+# Meet the Board), which the plain search ranked below Who We Are, so "Who are
+# Willow's journalists?" got the mission statement (2026-10-23).
+_PEOPLE = re.compile(
+    r"\bwillow(?:\s+health\s+media)?(?:'|’)?s?\s+(?:journalists?|reporters?|writers?|editors?|team|staff|"
+    r"people|gang|founders?|ceo|director|board|leadership)\b"
+    r"|\bwho\s+(?:works?|writes?|reports?)\s+(?:at|for)\s+willow"
+    r"|\bwho\s+(?:is|are|sits?)\s+on\s+willow(?:'|’)?s?\s+board"
+    r"|\bwho\s+(?:runs|leads|founded|started|edits)\s+willow", re.I)
+PEOPLE_PAGES_QUERY = "team gang board journalists editors staff"
+
+
+def asks_about_people(question: str) -> bool:
+    """Is this a question about who works at Willow?"""
+    return bool(_PEOPLE.search(question or ""))
 
 
 # How much a piece is read, watched or shared. Will-O has no readership

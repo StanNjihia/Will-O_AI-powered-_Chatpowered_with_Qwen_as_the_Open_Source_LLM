@@ -869,6 +869,51 @@ def check_meta(answer: str) -> list[str]:
     return problems
 
 
+# A question for a quantity of something in the world ("How many CHPs are
+# there?"), not of Willow's pieces, which archive.py counts.
+_QUANTITY = re.compile(
+    r"\b(?:how\s+many|how\s+much|number\s+of|total\s+number|what\s+(?:is\s+the\s+)?"
+    r"(?:percentage|share|proportion|rate|total)\s+of)\b", re.I)
+_NO_FIGURE = re.compile(
+    r"\b(?:hasn[’']?t|has\s+not|did\s+not|didn[’']?t|does\s+not|doesn[’']?t|no)\s+"
+    r"(?:publish(?:ed)?|give[sn]?|report(?:ed)?|state[sd]?|include[sd]?|provide[sd]?)?\s*"
+    r"(?:a\s+|the\s+|any\s+)?(?:national\s+|total\s+|exact\s+|overall\s+)?"
+    r"(?:figure|number|count|total|tally|estimate|data)\b", re.I)
+_QUANTITY_FRAMING = {"many", "much", "number", "total", "there", "kenya", "kenyan", "country",
+                     "percentage", "share", "proportion", "rate", "willow", "today", "currently",
+                     "now", "people"}
+
+
+def check_quantity(answer: str, question: str) -> list[str]:
+    """A "how many X?" answer that gives neither X's number nor says Willow
+    has none.
+
+    "How many CHPs are there in Kenya?" was answered "15 counties have not
+    paid their CHPs for over nine months" (2026-10-23): a true figure, about
+    something else. Answered means a number standing next to the thing
+    asked about ("107,800 CHPs", "CHPs numbered 107,800"), or a plain
+    "Willow hasn't published a figure". A count of Willow's own pieces is
+    archive.py's, and never reaches here.
+    """
+    from willo import archive, retrieve     # here: both import this module
+    if not _QUANTITY.search(question or "") or archive.wants_count(question):
+        return []
+    text = without_links(answer or "")
+    if _NO_FIGURE.search(text):
+        return []
+    subject = [t for t in retrieve.content_terms(question) if t not in _QUANTITY_FRAMING]
+    if not subject:
+        return []
+    tokens = _words.index_tokens(text)
+    roots = {_words.root(t) for t in subject} | set(subject)
+    for i, tok in enumerate(tokens):
+        if tok[0].isdigit():
+            near = tokens[max(0, i - 4):i + 5]
+            if any(n in roots or _words.root(n) in roots for n in near):
+                return []
+    return [f"does not say how many {' '.join(subject)}, or that Willow has no figure"]
+
+
 def screen_response(
     answer: str,
     sources: dict[str, str],

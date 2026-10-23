@@ -33,13 +33,13 @@ from pathlib import Path
 import yaml
 
 from willo import words as _words
-from willo import about_willow, fallback, not_covered, summary
+from willo import about_willow, fallback, not_covered, output_checks, summary
 from willo import (classifier, crisis, definitions, dodges, emoji, followup, grounding, llm, load,
                    recency,
                    answer_cache, overview, reasoning, retrieve, smalltalk, suggest,
                    temporal, topics, intent_model, draft_pairs, learned_spelling, typos,
                    findings, archive, tools)
-from willo.output_checks import (house_style, MAX_ANSWER_WORDS, MAX_OVERVIEW_WORDS,
+from willo.output_checks import (check_quantity, house_style, MAX_ANSWER_WORDS, MAX_OVERVIEW_WORDS,
                                  CheckResult, QuoteLedger, screen_copy,
                                  screen_response, strip_markdown,
                                  without_reader_quote)
@@ -805,6 +805,27 @@ class Session:
             log.warning("suggestion unavailable: %s", exc)
         return answer
 
+    def _with_figures(self, question: str, results: retrieve.Results) -> retrieve.Results:
+        """Results with the piece that states the asked-for number first, and
+        that sentence first among its passages (findings.figure_sentences)."""
+        subject = [t for t in retrieve.content_terms(question)
+                   if t not in output_checks._QUANTITY_FRAMING]
+        figures = findings.figure_sentences(subject, limit=1)
+        if not figures:
+            return results
+        fig = figures[0]
+        hit = next((h for h in results.hits if h.url == fig["url"]), None)
+        if hit is None:
+            found = retrieve.search(fig["title"], limit=3)
+            hit = next((h for h in found.hits if h.url == fig["url"]), None)
+            if hit is None:
+                return results
+        hit = dataclasses.replace(hit, passages=[fig["sentence"]] + list(hit.passages))
+        log.info("figure for %r from %s", subject, fig["url"])
+        hits = [hit] + [h for h in results.hits if h.url != hit.url]
+        return dataclasses.replace(results, hits=hits[:5],
+                                   allowed_urls=set(results.allowed_urls) | {hit.url})
+
     def _latest_on(self, subject: str) -> Answer | None:
         """Willow's newest pieces on a subject, written by code, or None when
         the archive has none (the question then goes through the ordinary
@@ -969,6 +990,13 @@ class Session:
         # about cancer has Willow covered?"). Counted by code across the whole
         # index; the model only ever sees five passages. See willo/archive.py.
         counted = archive.answer(question)
+        # "What stories have we done on CS Duale?": the list, by code, newest
+        # first (see archive.wants_list), written as the list tool writes it.
+        if not counted and archive.wants_list(question):
+            found = archive.count(question)
+            if found and found.get("about"):
+                listed = tools._render("list_pieces", found, None, None)
+                counted = (listed.text, listed.groups)
         if counted:
             lead, groups = counted
             items = [i for g in groups for i in g["items"]]
@@ -1211,7 +1239,11 @@ class Session:
             # can I contact Willow?") is answered from Willow's own pages, not
             # from whatever article shares a word with the question.
             if about_willow.asks_about_willow(asked):
-                own = retrieve.search(question, limit=5, doc_type="pages")
+                # The people at Willow are on the team pages, which a plain
+                # search ranks below Who We Are.
+                query = (f"{question} {about_willow.PEOPLE_PAGES_QUERY}"
+                         if about_willow.asks_about_people(asked) else question)
+                own = retrieve.search(query, limit=5, doc_type="pages")
                 if own.covered and own.hits:
                     results = own
 
@@ -1381,6 +1413,26 @@ class Session:
             if done:
                 text, citations, titles = done
                 return Answer(text=text, kind="generated", intent=screening.intent.value,
+                              citations=citations, citation_titles=titles)
+
+        # "How many CHPs are there in Kenya?": Willow's sentence that states
+        # the number goes first in what the model reads. Search had chosen
+        # passages without it, and both drafts gave other numbers (2026-10-23).
+        if (results.covered and not dry_run and not summary_request
+                and output_checks._QUANTITY.search(asked) and not archive.wants_count(asked)):
+            results = self._with_figures(asked, results)
+
+        # A question naming ONE piece by its whole headline (the suggested
+        # questions do): answered from that piece alone, in the model's own
+        # words, checked against it. Shown five pieces, the model mixed them
+        # and both drafts were held. See summary.explain.
+        piece = (None if summary_request or self._defining or dry_run or not results.covered
+                 else summary.named_piece(asked))
+        if piece:
+            done = summary.explain(self, question, piece, results)
+            if done:
+                text, citations, titles, kind = done
+                return Answer(text=text, kind=kind, intent=screening.intent.value,
                               citations=citations, citation_titles=titles)
 
         # Layer 2: generation.
@@ -1759,6 +1811,14 @@ class Session:
         # definitions of CHP and DALY went out unchecked (2026-10-13).
         # A count of Willow's own pieces, checked against the archive (the
         # tool layer's rule, applied to the model's prose too).
+        # "How many CHPs?" answered with some other number (output_checks).
+        unanswered = check_quantity(text, question)
+        if unanswered:
+            return CheckResult(ok=False, violations=unanswered, repair_instruction=(
+                "The reader asked how many or how much. If a passage gives that "
+                "number, state it with its date and place. If none does, say plainly "
+                "that Willow hasn't published that figure, then give the closest "
+                "figure the passages do state."))
         wrong_count = archive.check_claim(text, question)
         if wrong_count:
             return CheckResult(ok=False, violations=[wrong_count], repair_instruction=(

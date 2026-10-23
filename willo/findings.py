@@ -187,4 +187,50 @@ def fallback_text(results, question: str, lead: str = "") -> tuple[str, str | No
     return (f"{lead}\n\n{text}" if lead else text), sentence
 
 
-__all__ = ["fallback_text", "key_sentence"]
+def figure_sentences(subject: list[str], limit: int = 3) -> list[dict]:
+    """Willow's sentences that state a number for the subject, newest first.
+
+    For "How many CHPs are there in Kenya?": "Kenya's 107,800 CHPs" sits in
+    the Summit piece, but not in the passages search chose, so both drafts
+    gave some other number and were held (2026-10-23). A number counts when
+    it stands within four words of the subject. Each item: {url, title,
+    published, sentence}.
+    """
+    words = [s for s in subject if s]
+    if not words:
+        return []
+    # The most specific subject word finds the passages; every subject word
+    # must stand near the number. Compared by stem, as the checks compare:
+    # "CHPs" is "chp".
+    rarest = max(words, key=len)
+    stems = {_words.stem(w) for w in words}
+    with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
+        rows = conn.execute(
+            "SELECT url, title, published, text FROM chunks WHERE url IS NOT NULL "
+            "AND doc_type != 'pages' AND lower(text) LIKE ? ORDER BY published DESC",
+            (f"%{rarest}%",)).fetchall()
+    best: dict[str, tuple] = {}
+    for url, title, published, text in rows:
+        for s in re.split(r"(?<=[.!?])\s+", text or ""):
+            if not 25 <= len(s) <= 400 or _NOISE.search(s) or is_navigation(s):
+                continue
+            tokens = _words.index_tokens(s)
+            for i, tok in enumerate(tokens):
+                if not tok[0].isdigit() or re.fullmatch(r"(19|20)\d\d", tok):
+                    continue
+                gaps = [min((abs(j - i) for j in range(max(0, i - 4), min(len(tokens), i + 6))
+                             if _words.stem(tokens[j]) == st), default=None) for st in stems]
+                if None in gaps:
+                    continue
+                # Closest first, then newest: "107,800 CHPs" before "one CHP
+                # per 100 households".
+                score = (max(gaps), "~" if not published else "", (published or ""))
+                if url not in best or score[0] < best[url][0][0]:
+                    best[url] = (score, {"url": url, "title": title or "",
+                                         "published": (published or "")[:10],
+                                         "sentence": " ".join(s.split())})
+    ranked = sorted(best.values(), key=lambda b: (b[0][0], [-ord(c) for c in b[0][2]]))
+    return [item for _, item in ranked[:limit]]
+
+
+__all__ = ["fallback_text", "figure_sentences", "key_sentence"]
