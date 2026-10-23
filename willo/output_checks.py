@@ -454,16 +454,20 @@ def unsupported_terms(answer: str, sources: dict[str, str], question: str = "") 
     # "Biomedicale" was held for a word the article contains (2026-10-23).
     # The parts of a hyphenated word are known too, so "people-centred"
     # supports "centred".
+    # Stems of stems too: a word with two endings meets its plain form only
+    # after both come off ("centering" > "center" > "cent" meets "centre" >
+    # "cent"); held as unsupported, it cost a correct answer two drafts
+    # (2026-10-23).
     known = set()
     for w in _KNOWN.findall(_words.fold(supplied)):
-        known.add(_stem(w))
+        known.update((_stem(w), _stem(_stem(w))))
         if "-" in w:
             known.update(_stem(p) for p in w.split("-") if len(p) >= 3)
     seen, out = set(), []
     for word in _words.content(without_links(answer)):
         stem = _stem(word)
         if (word in _FRAMING or word in _SHORT_COMMON
-                or stem in known or stem in seen):
+                or stem in known or _stem(stem) in known or stem in seen):
             continue
         # A hyphenated compound whose parts the source has: "single-pill"
         # against "sold as single pills" (2026-10-13).
@@ -873,7 +877,9 @@ def check_meta(answer: str) -> list[str]:
 # there?"), not of Willow's pieces, which archive.py counts.
 _QUANTITY = re.compile(
     r"\b(?:how\s+many|how\s+much|number\s+of|total\s+number|what\s+(?:is\s+the\s+)?"
-    r"(?:percentage|share|proportion|rate|total)\s+of)\b", re.I)
+    r"(?:percentage|share|proportion|rate|total)\s+of|"
+    # "What are the numbers on cancer in Kenya": the figures, asked plainly.
+    r"(?:numbers|figures|statistics|stats|data|rates?)\s+(?:on|of|for|about))\b", re.I)
 _NO_FIGURE = re.compile(
     r"\b(?:hasn[’']?t|has\s+not|did\s+not|didn[’']?t|does\s+not|doesn[’']?t|no)\s+"
     r"(?:publish(?:ed)?|give[sn]?|report(?:ed)?|state[sd]?|include[sd]?|provide[sd]?)?\s*"

@@ -221,6 +221,14 @@ for a, b in [
     ("licence", "license"), ("biomédicale", "biomedicale"), ("Niño", "nino"),
 ]:
     expect(f"stem({a!r}) == stem({b!r})", words.stem(a) == words.stem(b), True)
+# Stacked endings: one word with two suffixes against its plain form.
+from willo.output_checks import unsupported_terms as _unsupported  # noqa: E402
+for answer_text, source_text in [
+    ("Her work centering children won the award.", "reporting that puts children at the centre of the story; her work won the award."),
+    ("The judges were organizing the awards.", "the awards the judges organised"),
+]:
+    expect(f"unsupported_terms({answer_text!r}) (stacked endings)",
+           _unsupported(answer_text, {"u": source_text}), [])
 for a, b in [("shoe", "she"), ("four", "for"), ("hour", "her"), ("heroes", "heres"),
              ("canoes", "canes"), ("filled", "filed"), ("string", "stering")]:
     expect(f"stem({a!r}) != stem({b!r})", words.stem(a) != words.stem(b), True)
@@ -380,6 +388,9 @@ for answer_text, question, held in [
     ("Willow reported that 4 new Ebola cases were detected in quarantine.", "How many Ebola cases has Kenya had?", False),
     ("Willow reported that Kenya's health budget rose.", "How much is Kenya's health budget?", True),
     ("Willow reported the outbreak spread fast.", "What has Willow reported about cholera?", False),   # not a quantity question
+    ("Willow reported survivors are counselling others.", "What are the numbers on cancer in Kenya.", True),
+    ("Willow reported 44,726 new cancer cases a year in Kenya.", "What are the numbers on cancer in Kenya.", False),
+    ("Willow reported 44,726 new cancer cases a year in Kenya.", "Any statistics on cancer?", False),
 ]:
     expect(f"check_quantity({answer_text[:45]!r}) held", bool(check_quantity(answer_text, question)), held)
 
