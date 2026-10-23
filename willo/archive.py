@@ -45,6 +45,35 @@ _MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augu
            "September", "October", "November", "December"]
 
 
+# The words that introduce the subject of a count: "how many stories ABOUT
+# cancer", "touching ON alcohol", "MENTION diabetes". Longest first, so
+# "touching on" wins over "on".
+_TOPIC_WORD = re.compile(
+    r"\b(?:in relation to|related to|relating to|touching on|talk(?:s|ing)? about|"
+    r"about|regarding|concerning|covering|on|mention(?:s|ing|ed)?|discuss(?:es|ing|ed)?|"
+    r"featuring|touching)\b", re.I)
+
+
+def subject_of(question: str) -> list[str]:
+    """The subject words of a count question, whatever surrounds them.
+
+    Read from where the count is asked, so a greeting before it is not the
+    subject ("Hello, how many stories about cancer..." counted "hello",
+    2026-10-23), and from after the word that introduces the topic when
+    there is one ("How many stories are touching on alcohol" counted
+    "touching"). The newsroom's name is never the subject: "Willow Health
+    Media" is dropped, but "health" in "mental health" is kept.
+    """
+    asked = re.sub(r"\bwillow\s+health\s+media\b", " ", question or "", flags=re.I)
+    asks = _ASKS_COUNT.search(asked)
+    if asks:
+        asked = asked[asks.start():]
+    topic = _TOPIC_WORD.search(asked)
+    if topic:
+        asked = asked[topic.end():]
+    return [t for t in retrieve.content_terms(asked) if t not in _FRAMING]
+
+
 def wants_count(question: str) -> bool:
     return bool(_ASKS_COUNT.search(question or ""))
 
@@ -91,10 +120,7 @@ def count(question: str, kind: str | None = None, since: str | None = None,
     it; a question naming "videos" or "dashboards" sets kind itself. Used by
     answer() and by the tools (willo/tools.py).
     """
-    # The newsroom's name is not the subject: "Willow Health Media" dropped,
-    # but "health" in "mental health" kept.
-    asked = re.sub(r"\bwillow\s+health\s+media\b", " ", question or "", flags=re.I)
-    subjects = [t for t in retrieve.content_terms(asked) if t not in _FRAMING]
+    subjects = subject_of(question)
     if not subjects:
         return None
     forms = topics.forms_for(subjects)

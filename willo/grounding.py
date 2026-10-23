@@ -475,8 +475,18 @@ _CONSEQUENTIAL = re.compile(r"""^(?:
     advised|advice|need|needs|required|legal|legally|illegal|allowed|banned|
     without|unlimited|guaranteed|cure|cures|cured|prevents|prevent|immune|
     empty|stomach|overdose|minimum|maximum|limit|limits|weeks|days|months|hours|
-    private|public|government|nationwide|countrywide|national|county|counties
+    private|public|government|nationwide|countrywide|national|county|counties|
+    risk|risks|vulnerable|susceptible|protected|unprotected|exposed|
+    boys?|girls?|men|women|males?|females?|children|child|kids|adults?|elderly|
+    infants?|babies|baby|newborns?|teenagers?|teens?|adolescents?|youths?|
+    pregnant|mothers?|fathers?|seniors?|pensioners?|students?|workers?
 )$""", re.I | re.X)
+# The second-to-last block above is WHO a claim applies to, and who is at
+# risk: in a sentence about cost, eligibility or treatment, those decide the
+# reader's case as much as a price does. "Boys are not at risk but may be
+# vaccinated if resources allow", citing a piece that never mentions boys,
+# passed the strict judge (it had been blocked only by the accident of a
+# British spelling, which spelling_key no longer counts, 2026-10-23).
 
 # Scope words too short or too common for unsupported_terms() to nominate,
 # yet the whole of an eligibility claim: "free at EVERY hospital", "ALL
@@ -670,6 +680,71 @@ def _is_place(name: str) -> bool:
     return name.lower() in _COUNTRIES
 
 
+# Places and people a figure can be about, for _figure_misbound. Countries and
+# regions, not counties: county figures sit in tables, the county named in one
+# row and its figure in another, and correct county claims failed (see
+# _is_place). Kenya is here, unlike in _misattributed, because a figure about
+# Eastern Africa written as Kenya's is exactly the error.
+_FIGURE_PLACES = _COUNTRIES | {"kenya", "africa", "australia", "zealand", "asia", "caribbean"}
+_FIGURE_GROUPS = frozenset("""men women boys girls children adults infants babies newborns
+adolescents teenagers elderly mothers fathers males females""".split())
+
+
+def _figure_misbound(text: str, article: str) -> str | None:
+    """A figure the answer gives to one place or group, which the article
+    ties, at that figure, to a different one.
+
+    Every number in "Kenya's gynaecological cancer incidence rate is 99.8 per
+    100,000 men" is in the article, so check_figures passed it; the article's
+    99.8 is about Eastern Africa, beside a caption on gynaecological cancers
+    (2026-10-23). Decided by code at each figure: the answer's place or group
+    must be near that number in the article, or nothing else of the same
+    kind may be. So "the country records 5,845 cases" still supports "Kenya
+    recorded 5,845".
+    """
+    def clause(source: str, at: int) -> str:
+        # The clause holding position `at`: between sentence or clause
+        # marks (a decimal point is not one), so "Men ... 43 per cent of
+        # cases, women 20 per cent" binds 43 to men only through the comma.
+        start = max(source.rfind(p, 0, at) for p in (". ", "; ", ": ", "? ", "! ", "\n", ", "))
+        ends = [e for e in (source.find(p, at) for p in (". ", "; ", "? ", "! ", "\n", ", ")) if e != -1]
+        return source[start + 1 if start >= 0 else 0:min(ends) if ends else len(source)]
+
+    for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", text):
+        number = m.group(0).rstrip(",.")
+        # Years and small counts are not bound to anyone; a number the article
+        # uses everywhere ("100,000") cannot be placed.
+        if re.fullmatch(r"(19|20)\d\d", number) or (number.isdigit() and int(number) < 13):
+            continue
+        spots = [s.start() for s in re.finditer(rf"(?<![\d.,]){re.escape(number)}(?![\d])", article)]
+        if not spots or len(spots) > 5:
+            continue
+        # The answer's own sentence: what it says the figure is about.
+        near = set(_words.words(re.split(r"(?<=[.;!?])\s+", text[:m.start()])[-1] + text[m.start():].split(". ")[0]))
+        for kind in (_FIGURE_PLACES, _FIGURE_GROUPS):
+            said = near & kind
+            if not said:
+                continue
+            bound, others = False, set()
+            for s in spots:
+                # The article's clause holding the figure; for a place, the
+                # sentence when the clause names none, since a place is often
+                # named once up front ("Eastern Africa records..., at 99.8").
+                window = set(_words.words(clause(article, s))) & kind
+                if not window and kind is _FIGURE_PLACES:
+                    sentence = (re.split(r"(?<=[.;!?])\s+", article[:s])[-1]
+                                + re.split(r"(?<=[.;!?])\s+", article[s:])[0])
+                    window = set(_words.words(sentence)) & kind
+                if said <= window or not (window - said):
+                    bound = True
+                    break
+                others |= window - said
+            if not bound:
+                return (f"gives the figure {number} to {', '.join(sorted(said))}, where the "
+                        f"article ties it to {', '.join(sorted(others))}")
+    return None
+
+
 def _misattributed(text: str, article: str) -> str | None:
     """A violation when the claim's words are about someone other than whom it names."""
     # Every stored chunk opens with the headline, and "What Kenya can learn
@@ -770,7 +845,7 @@ def check(answer: str, sources: dict[str, str], question: str = "",
             headline = retrieve.title_for(url) or ""
             if headline:
                 cited_article = cited_article.replace(headline, "\n")
-            wrong = _misattributed(text, cited_article)
+            wrong = _misattributed(text, cited_article) or _figure_misbound(text, cited_article)
             if wrong:
                 log.info("grounding: %s in %r", wrong, text[:80])
                 problems.append(wrong)

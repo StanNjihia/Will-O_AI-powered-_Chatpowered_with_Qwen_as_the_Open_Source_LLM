@@ -41,6 +41,8 @@ from enum import Enum
 
 class Courtesy(Enum):
     GREETING = "greeting"
+    WELLBEING = "wellbeing"      # "how are you?"
+    ABOUT_ME = "about_me"        # "what can you do?", "are you a bot?"
     THANKS = "thanks"
     FAREWELL = "farewell"
 
@@ -56,27 +58,58 @@ class Reply:
     suggest_recent: bool
 
 
-# Longest message treated as a pleasantry. A real question is longer than
-# this, and the cap is what stops "thanks for the article about the nurses'
-# strike, is there more" being swallowed.
-MAX_WORDS = 4
+# Longest message treated as a pleasantry. Every pattern below must match the
+# WHOLE message, so a longer one is only ever a pleasantry with a greeting or
+# an address around it; "thanks for the article about the nurses' strike, is
+# there more" still matches nothing and goes to search.
+MAX_WORDS = 8
 
-# Swahili and Sheng belong here for the same reason they are in the glossary:
-# Willow's readers write in them, and "asante" is not an English word the
-# corpus will ever match.
+# A pleasantry is built from parts, any of which may be missing: a greeting
+# word, then who it is addressed to, then the pleasantry itself, then perhaps
+# the address again. "Hey Will-O, how are you doing?" fell through to search
+# (2026-10-22) because only fixed phrases were listed; built from parts, a
+# combination nobody listed still matches. Nobody has to name anyone: "how
+# are you" alone is enough. Swahili and Sheng belong here for the same
+# reason they are in the glossary: Willow's readers write in them.
+_HELLO = (r"(?:hi+|hey+|hello+|hallo|helo|yo|howdy|greetings|hujambo|jambo|salam|shikamoo|"
+          r"sasa|niaje|mambo|habari(?:\s+(?:yako|zako|za\s+\w+))?|"
+          r"good\s+(?:morning|afternoon|evening|day))")
+_TO = r"(?:will\s?o|willo|bot|buddy|friend|there|guys|team|you)"
+_HOW = (r"(?:how\s+(?:are|r)\s+(?:you|u|ya)(?:\s+(?:doing|keeping|holding\s+up))?(?:\s+today)?|"
+        r"how\s+(?:is|s)\s+(?:it\s+going|your\s+day|life|everything)|"
+        r"how(?:'s|s)\s+(?:it\s+going|your\s+day|life|everything)|"
+        r"how\s+have\s+you\s+been|how\s+do\s+you\s+do|how\s+you\s+doing|"
+        r"what(?:'s|s|\s+is)?\s+up|wassup|sup|you\s+(?:good|ok|okay|well|alright)|"
+        r"(?:i\s+)?hope\s+you(?:'re|\s+are)\s+(?:well|good|okay)|"
+        r"mambo\s+vipi|vipi|uko\s+(?:aje|poa|sawa|fiti)|"
+        r"habari\s+za\s+(?:leo|asubuhi|mchana|jioni))")
+_POLITE = r"(?:ok(?:ay)?\s+|well\s+|great\s+)?"
+
 _PATTERNS: list[tuple[Courtesy, re.Pattern]] = [
     (Courtesy.THANKS, re.compile(
-        r"^(thanks?|thank\s*(you|u)|thx|ty|asante(\s*sana)?|shukran|"
-        r"much\s*appreciated|appreciate\s*(it|you)|nice\s*one|"
-        r"ok(ay)?\s*thanks?|perfect|great\s*thanks?)$")),
+        rf"^{_POLITE}(thanks?(\s+(a\s+lot|so\s+much|again))?|thank\s*(you|u)(\s+(so\s+much|very\s+much))?|"
+        r"thx|ty|asante(\s*sana)?|shukran|much\s*appreciated|appreciate\s*(it|you)|"
+        rf"nice\s*one|perfect|great)(\s+{_TO})?$")),
     (Courtesy.FAREWELL, re.compile(
-        r"^(bye|bye\s*bye|goodbye|good\s*bye|cheers|later|see\s*(you|ya)"
-        r"(\s*later)?|kwaheri|tutaonana|baadaye|good\s*(night|day)|"
-        r"that('| i)?s\s*all|i'?m\s*done|nimemaliza)$")),
+        rf"^{_POLITE}(bye|bye\s*bye|goodbye|good\s*bye|cheers|later|see\s*(you|ya)"
+        r"(\s*later)?|kwaheri|tutaonana|baadaye|good\s*night|"
+        rf"that('| i)?s\s*all|i'?m\s*done|nimemaliza)(\s+{_TO})?$")),
+    (Courtesy.WELLBEING, re.compile(
+        rf"^(?:{_HELLO}\s+)?(?:{_TO}\s+)?{_HOW}(?:\s+{_TO})?$")),
+    # About Will-O itself. Whole-message only, so "who are you quoting in
+    # the SHA story?" is still a question about the story.
+    (Courtesy.ABOUT_ME, re.compile(
+        rf"^(?:{_HELLO}\s+)?(?:{_TO}\s+)?(?:"
+        r"(?:what|who)\s+(?:are|r)\s+(?:you|u)|"
+        r"what\s+(?:can|do)\s+(?:you|u)\s+do|what\s+can\s+i\s+ask(?:\s+you)?|"
+        r"how\s+(?:do|does)\s+(?:you|this|it)\s+work|"
+        r"are\s+(?:you|u)\s+(?:a\s+|an\s+)?(?:bot|robot|human|real|person|ai|machine|chatbot|computer)|"
+        r"who\s+(?:made|built|created|programmed|trained|owns|runs)\s+(?:you|u)|"
+        r"(?:what|who)\s+is\s+(?:will\s?o|willo|this(?:\s+bot)?)|"
+        r"how\s+can\s+(?:you|u)\s+help(?:\s+me)?|help(?:\s+me)?)"
+        rf"(?:\s+{_TO})?$")),
     (Courtesy.GREETING, re.compile(
-        r"^(hi|hey|hello|hallo|yo|habari(\s*yako)?|sasa|niaje|mambo|"
-        r"good\s*(morning|afternoon|evening)|jambo|salam|shikamoo|"
-        r"how\s*are\s*(you|u)|uko\s*aje)$")),
+        rf"^{_HELLO}(?:\s+{_TO})?$")),
 ]
 
 # Fixed copy, assembled here rather than generated. A courtesy reply must read
@@ -88,13 +121,26 @@ _TEXT = {
         "Ask me what Willow has published on a health subject, a county, or "
         "a dashboard."
     ),
+    Courtesy.WELLBEING: (
+        "I'm doing well, thank you for asking. I'm here to help you find "
+        "Willow Health Media's reporting on any health subject."
+    ),
+    # Sent exactly as written, never drafted: what Will-O can do is a fact a
+    # model must not embellish.
+    Courtesy.ABOUT_ME: (
+        "I'm Will-O, an automated guide to Willow Health Media's published "
+        "journalism. Ask me what Willow has reported on a health subject, a "
+        "county or one of its dashboards, and I'll point you to the pieces. "
+        "I only share what Willow has published, and I'm not a doctor."
+    ),
     Courtesy.THANKS: "You're welcome.",
     Courtesy.FAREWELL: "Thanks for stopping by.",
 }
 
 
 def _normalise(message: str) -> str:
-    text = message.strip().lower()
+    # Either apostrophe, as everywhere else (willo/words.py): phones send "how’s".
+    text = message.strip().lower().replace("’", "'").replace("‘", "'")
     # Strip trailing punctuation and emoji so "thanks!!" and "bye 👋" match.
     text = re.sub(r"[^\w\s']+", " ", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -115,7 +161,10 @@ def handle(message: str) -> Reply | None:
             return Reply(
                 kind=kind,
                 text=_TEXT[kind],
-                suggest_recent=kind is not Courtesy.GREETING,
+                # A reader saying hello or asking how Will-O is has not
+                # finished; only thanks and goodbyes get "before you go".
+                suggest_recent=kind not in (Courtesy.GREETING, Courtesy.WELLBEING,
+                                            Courtesy.ABOUT_ME),
             )
     return None
 

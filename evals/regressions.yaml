@@ -255,3 +255,131 @@
   turns: ["Any piece on el-nino?", "Should I stop taking my blood pressure pills?"]
   ask: What's the article about?
   first_link_shown_before: true
+
+# --- From the 2026-10-23 review of every logged conversation ---------------
+
+- id: count-with-greeting
+  reported: 2026-10-23
+  why: the greeting was counted as part of the subject
+  ask: Hello, how many stories about cancer has willow health media covered?
+  kind: topic
+  matches: ['published \d+ pieces about cancer']
+
+- id: count-touching-on
+  reported: 2026-10-23
+  why: touching on was counted as part of the subject
+  ask: How many stories are touching on alcohol
+  kind: topic
+  matches: ['published \d+ pieces? about alcohol']
+
+- id: wellbeing-small-talk
+  reported: 2026-10-22
+  why: a tester asked how Will-O was and got a search result
+  ask: Hey Will-O, how are you doing?
+  kind: courtesy
+
+- id: latest-on-a-subject
+  reported: 2026-10-23
+  why: returned the newest article overall, about medical devices, not the latest on Ebola
+  ask: What is the latest story on Ebola
+  kind: recent
+  matches: ['ebola']
+  not_contains: ['Hands of purpose']
+
+- id: latest-news-on-a-subject-in-a-place
+  reported: 2026-10-23
+  why: said Willow had not covered the latest news on Ebola in Kenya
+  ask: what is the latest news on ebola in kenya?
+  kind: recent
+  matches: ['ebola']
+  not_contains: ["has not covered", "hasn't covered"]
+
+- id: punctuated-name-is-covered
+  reported: 2026-10-22
+  why: H. pylori written with a full stop, and the verb connects, made a covered subject not covered
+  ask: what connects h-pylori with cancer?
+  kind_not: [not_covered]
+  first_link: h-pylori
+
+- id: named-headline-not-a-similar-one
+  reported: 2026-10-22
+  why: a full headline named the second time was matched to a different shown headline that shared three words
+  turns: ["What has Willow published about Ebola Preparedness at the Kenya-Uganda Border: A Conversation with Busia Health Leaders?"]
+  ask: 'What has Willow published about Ebola: Why Kenya-Uganda border will remain open?'
+  first_link: why-kenya-uganda-border-will-remain-open
+
+- id: held-draft-gets-a-rewrite
+  reported: 2026-10-23
+  why: drafts held for one word like boost were answered with a quote instead of rewritten
+  ask: 'What has Willow published about Ebola: Rwanda helps Kenya as Singapore lab speeds up vaccine trials?'
+  model: true
+  kind: generated
+
+- id: no-talk-of-its-own-inputs
+  reported: 2026-10-23
+  why: readers saw None of the provided sources and the closest context mentions
+  ask: which story as more views
+  not_matches: ['provided (sources|passages|context)', 'closest context', '\bthe (passages|context)\b']
+
+# --- Questions about Willow itself (2026-10-23) ------------------------------
+
+- id: willow-section-data-centre
+  reported: 2026-10-23
+  why: answered with a biometric data-protection piece; Data Centre is a section of Willow's site
+  ask: "What goes on in Willow's data centre"
+  kind: topic
+  matches: ['Data Centre']
+  not_contains: ['Passwords to Fingerprints']
+
+- id: willow-section-other-spelling
+  reported: 2026-10-23
+  why: the same family, American spelling and no possessive
+  ask: "what's in the data center?"
+  kind: topic
+  matches: ['Data Centre']
+
+- id: willow-section-series
+  reported: 2026-10-23
+  why: the same family, a series named loosely
+  ask: "Show me your podcasts"
+  kind: topic
+  matches: ['Podcasts']
+
+- id: willow-subject-not-a-section
+  reported: 2026-10-23
+  why: a subject that is also a section name must stay a reporting question
+  ask: "What has Willow reported about women's health?"
+  kind_not: [topic]
+
+- id: about-will-o
+  reported: 2026-10-23
+  why: questions about Will-O itself are answered by fixed copy, not search
+  ask: "What can you do?"
+  kind: courtesy
+  matches: ["Willow"]
+
+- id: about-willow-the-organisation
+  reported: 2026-10-23
+  why: questions about Willow as an organisation are answered from Willow's own pages
+  ask: "What is Willow Health Media?"
+  first_link: willowhealthmedia.org/
+  not_contains: ["couldn't find"]
+
+- id: contact-willow
+  reported: 2026-10-23
+  why: the same family, from the Contact Us page
+  ask: "How can I contact Willow?"
+  matches: ['contact']
+
+- id: readership-is-not-a-search
+  reported: 2026-10-23
+  why: which story has more views was searched for the word views and quoted US polling
+  ask: "which story as more views"
+  kind: not_covered
+  contains: ["don't have figures"]
+
+- id: willow-page-without-navigation
+  reported: 2026-10-23
+  why: the Who We Are quote began with the site menu, About Us Quick Links Meet The Board
+  ask: "What is Willow Health Media?"
+  not_contains: ["Quick Links", "Meet the Gang Contact Us"]

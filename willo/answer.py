@@ -33,13 +33,13 @@ from pathlib import Path
 import yaml
 
 from willo import words as _words
-from willo import fallback, not_covered, summary
+from willo import about_willow, fallback, not_covered, summary
 from willo import (classifier, crisis, definitions, dodges, emoji, followup, grounding, llm, load,
                    recency,
                    answer_cache, overview, reasoning, retrieve, smalltalk, suggest,
                    temporal, topics, intent_model, draft_pairs, learned_spelling, typos,
                    findings, archive, tools)
-from willo.output_checks import (MAX_ANSWER_WORDS, MAX_OVERVIEW_WORDS,
+from willo.output_checks import (house_style, MAX_ANSWER_WORDS, MAX_OVERVIEW_WORDS,
                                  CheckResult, QuoteLedger, screen_copy,
                                  screen_response, strip_markdown,
                                  without_reader_quote)
@@ -332,13 +332,23 @@ def _headline_shown(question: str, titles: list[str]) -> str:
                 best, best_len = original, len(lead)
             continue
         words = _words.index_tokens(title)
+        if words and words[0] == "the":
+            words = words[1:]
+        content = [w for w in words if w not in _TITLE_FILLER]
         for size in range(len(words), 2, -1):
             if size <= best_len:
                 break
             found = False
             for i in range(len(words) - size + 1):
                 run = words[i:i + size]
-                if sum(w not in _TITLE_FILLER for w in run) >= 3 and f" {' '.join(run)} " in q_text:
+                meaningful = sum(w not in _TITLE_FILLER for w in run)
+                # A headline is named by its opening words, or by most of
+                # it. Three words from its middle are not enough: "Ebola: Why
+                # Kenya-Uganda border will remain open" shares "Kenya-Uganda
+                # border" with the Busia video's headline and was answered
+                # from that video (2026-10-22).
+                named = i == 0 or meaningful >= 0.6 * max(len(content), 1)
+                if meaningful >= 3 and named and f" {' '.join(run)} " in q_text:
                     best, best_len, found = original, size, True
                     break
             if found:
@@ -724,10 +734,19 @@ class Session:
             answer = self._ask(question, dry_run=dry_run, page_url=page_url)
         finally:
             retrieve.exact.reset(token)
+        # Counted here, once per question, whatever answered it. Counted only
+        # on the model's path, every code-written answer (counts, lists,
+        # refusals, small talk) was logged as turn 0 and the dashboard
+        # under-reported how long conversations were (2026-10-23).
+        if not dry_run:
+            self.turns += 1
         results = self.last_results
         self._unrecognised = ((results.unrecognised, time.time())
                               if results is not None and results.unrecognised else None)
         answer.corrected = dict(results.corrected_terms) if results is not None else {}
+        # House style on every answer, whatever wrote it: model, code or
+        # small talk. Willow's headlines and quoted sentences are untouched.
+        answer.text = house_style(answer.text, list((answer.citation_titles or {}).values()))
         self._remember_shown(answer)
 
         # Never after a crisis reply. Someone who has just said they want to
@@ -785,6 +804,43 @@ class Session:
             # would cost the reader an answer they had already earned.
             log.warning("suggestion unavailable: %s", exc)
         return answer
+
+    def _latest_on(self, subject: str) -> Answer | None:
+        """Willow's newest pieces on a subject, written by code, or None when
+        the archive has none (the question then goes through the ordinary
+        pipeline, which can say what Willow has instead).
+
+        The same shape as "What's the latest article?": the newest piece by
+        name, date and key finding, its link, the rest listed beneath.
+        """
+        found = archive.count(subject)
+        if not found or not found.get("about"):
+            return None
+        pieces = sorted(found["about"], key=lambda d: d["published"], reverse=True)[:4]
+        newest = pieces[0]
+        when = _long_date(newest.get("published") or "")
+        named = found["subject"]
+        text = (f"Willow's latest on {named}{', published ' + when if when else ''}, is "
+                f"\"{newest['title']}\".")
+        # The piece's own lead, as for "the latest article": matched to the
+        # subject, it picked a side sentence ("However, global leaders wonder
+        # how DRC cannot produce its own vaccine...").
+        sentence = findings.key_sentence(newest["url"])
+        if sentence:
+            text += f" It reports: “{sentence}”"
+            self.ledger.record(text, {newest["url"]: sentence})
+        text += f"\n{newest['url']}"
+        if len(pieces) > 1:
+            text += f"\n\nMore of Willow's latest on {named} is listed below."
+        self.last_question = f"What has Willow published recently about {subject}?"
+        return Answer(
+            text=text, kind="recent", intent="recency",
+            citations=[p["url"] for p in pieces],
+            citation_titles={p["url"]: p["title"] for p in pieces},
+            groups=[{"label": f"Latest on {named}", "items": [
+                {"url": p["url"], "title": p["title"], "published": p["published"]}
+                for p in pieces]}],
+        )
 
     def _remember_shown(self, answer: Answer) -> None:
         """What the reader was just shown becomes "the article".
@@ -884,7 +940,11 @@ class Session:
             # a bot that says the same four words forever reads like a vending
             # machine. Screened anyway: asked this unsupervised, the model
             # added a stray emoji the policy forbids.
-            text = _drafted(
+            # "What can you do?" and "how are you?" are answered with fixed
+            # copy: drafted, "how are you" came back "I'm just a guide here, but
+            # I hope you're feeling well", which answers nothing (2026-10-23).
+            fixed = (smalltalk.Courtesy.ABOUT_ME, smalltalk.Courtesy.WELLBEING)
+            text = courtesy.text if courtesy.kind in fixed else _drafted(
                 system=("You are Will-O, a guide to Willow Health Media's "
                         "published journalism. Reply to the reader in ONE "
                         "short, warm sentence. No emoji. No questions back. "
@@ -924,7 +984,37 @@ class Session:
         # meaningful, and answers "Willow hasn't covered the latest article
         # specifically" while citing a video. The index knows which pieces are
         # newest; only the sentence introducing them is the model's to write.
-        if recency.wants_recent(question):
+        # "The latest on Ebola" is the newest pieces ON Ebola, by code from the
+        # archive, newest first: answered with the newest piece overall, or by
+        # the model saying "Willow has not covered the latest news on Ebola",
+        # it failed twice on 2026-10-23. Never about the reader themselves
+        # ("the latest on treatment for my cough" stays with the screens).
+        # A section of Willow's site ("What goes on in Willow's data centre")
+        # is a place, not a subject: its pieces, newest first, by code. See
+        # willo/about_willow.py.
+        # How much a piece is read: Will-O has no such figures, and says so
+        # rather than searching for the word "views". See about_willow.
+        if about_willow.asks_readership(question):
+            return Answer(text=about_willow.READERSHIP_REPLY, kind="not_covered",
+                          intent="readership", coverage_reason="no readership data")
+
+        named_section = None if _ABOUT_SELF.search(question) else about_willow.section(question)
+        if named_section:
+            listed = about_willow.listing(named_section)
+            if listed:
+                lead, pieces = listed
+                return Answer(
+                    text=lead, kind="topic", intent="section",
+                    citations=[p["url"] for p in pieces],
+                    citation_titles={p["url"]: p["title"] for p in pieces},
+                    groups=[{"label": named_section, "items": pieces}])
+
+        on = recency.subject(question) if not _ABOUT_SELF.search(question) else ""
+        if on:
+            latest = self._latest_on(on)
+            if latest is not None:
+                return latest
+        if recency.wants_recent(question) and not on:
             picks = retrieve.recent(recency.DEFAULT_LIMIT)
             # The newest piece by name, date and key finding, then its link;
             # the rest of the latest are listed beneath by the client. Code,
@@ -1117,6 +1207,13 @@ class Session:
         if not (screening.redirect and not screening.redirect.allow_retrieval):
             self._stage("searching")
             results = retrieve.search(question, limit=5)
+            # Willow the organisation ("What is Willow Health Media?", "How
+            # can I contact Willow?") is answered from Willow's own pages, not
+            # from whatever article shares a word with the question.
+            if about_willow.asks_about_willow(asked):
+                own = retrieve.search(question, limit=5, doc_type="pages")
+                if own.covered and own.hits:
+                    results = own
 
         # The policy module's sets decide what refuses, and nothing else does.
         # This used to name BULK_TEXT, FORECAST and RANKING itself, so
@@ -1367,13 +1464,11 @@ class Session:
         # emoji policy so the two normalisations run in one place, and after
         # the checks so removing an asterisk can never change a verdict.
         text = strip_markdown(text)
-        # House style: no em or en dashes. The model copied "Yes — Willow
-        # reported" from its own prompt's example in about 15 logged answers
-        # (history mining, 2026-10-22); the prompt is fixed, and this makes
-        # it true regardless. A comma, never a hyphen, takes the dash's place.
-        # Between numbers it is a range: "aged 15–19" reads "aged 15 to 19".
-        text = re.sub(r"(\d)\s*[–—]\s*(\d)", r"\1 to \2", text)
-        text = re.sub(r"\s*[–—]\s*", ", ", text)
+        # House style: no em or en dashes (output_checks.house_style). The
+        # model copied "Yes — Willow reported" from its own prompt's example
+        # in about 15 logged answers (history mining, 2026-10-22). Session.ask
+        # applies it again to every answer, whatever wrote it.
+        text = house_style(text, results.titles().values())
         # One "hasn't covered" is the answer; the model repeated it once per
         # passage, each with another "closest piece" (bitcoin, 2026-10-23).
         if not results.covered:
@@ -1436,7 +1531,6 @@ class Session:
 
         # Only charge the ledger for an answer that is actually sent.
         self.ledger.record(without_reader_quote(text, question), sources)
-        self.turns += 1
 
         return Answer(
             text=text,
@@ -1552,32 +1646,20 @@ class Session:
         check = self._screen(text, sources, results, word_cap, question)
         regenerated = False
 
-        # A draft held only for borrowing the article's wording, or for
-        # length, is a good answer badly phrased: it gets one quick rewrite
-        # in the model's own words. Quoting Willow's sentence is the last
-        # resort, not the default (the newsroom, 2026-10-22): "What
-        # strategies did Rwanda share with Kenya?" had a draft naming the
-        # strategies, held for a 17-word run of the article's list, and the
-        # reader got a quoted sentence that named none of them.
-        rephrase_only = (not check.ok and bool(check.violations) and all(
-            v.startswith(("verbatim run of", "answer is ", "writes in another script")) or re.match(r"\d+ words \(limit", v)
-            for v in check.violations))
-
-        if (not check.ok and not RETRY_WITHHELD and not load.shedding()
-                and not rephrase_only):
-            # Not retried, by default since 2026-10-22: the reasoned retry
-            # took 25-40 s (profiled: the slowest thing Will-O does), and the
-            # reader now gets the piece's key finding in Willow's own words
-            # instead (findings.py), which the newsroom marked good. The
-            # draft is kept for preference training; the overnight pair run
-            # does the retries. WILLO_RETRY_WITHHELD=1 restores them.
-            log.warning("answer withheld, not retried: %s", check.violations)
-            draft_pairs.save(asked, self.system_prompt, user_turn, text, check.violations, None)
-            return Answer(text=fallback.withheld(self, results), kind="withheld",
-                          intent=screening.intent.value,
-                          violations=check.violations,
-                          citations=results.ordered_urls(),
-                          citation_titles=results.titles())
+        # Quoting Willow's sentence is the last resort, not the default (the
+        # newsroom, 2026-10-22): "What strategies did Rwanda share with
+        # Kenya?" had a draft naming the strategies, held for a 17-word run of
+        # the article's list, and the reader got a quoted sentence that named
+        # none of them.
+        #
+        # Every held draft gets ONE quick rewrite, told why it was held, before
+        # the reader is given a quote. Until 2026-10-23 only wording failures
+        # did; a draft held for one unsupported word ("boost", "role",
+        # "collaboration") went straight to Willow's quoted sentence, which
+        # was the reader's answer in about one turn in five of the newsroom
+        # test, mostly on the suggested questions. The rewrite skips
+        # reasoning (about 7 s; the reasoned retry took 25 to 40 s), unless
+        # WILLO_RETRY_WITHHELD=1 asks for it.
 
         if not check.ok and load.shedding():
             # Readers are queueing. The retry is the slowest thing Will-O
@@ -1606,12 +1688,16 @@ class Session:
             # only an answer that has already failed pays for the slow path.
             # A rewrite in other words needs no reasoning: about 5 s, where
             # the reasoned retry took 25 to 40.
-            think = not rephrase_only or RETRY_WITHHELD
-            repair = check.repair_instruction
-            if rephrase_only:
-                repair += ("\n\nExplain what the piece found in your own words. Do not "
-                           "copy any run of the article's sentences or lists; describe "
-                           "them plainly instead.")
+            think = RETRY_WITHHELD
+            # Both rules, whatever the first draft broke: told only about the
+            # unsupported words, the rewrite of "Ebola surveillance: What
+            # Kenya can learn from Rwanda, Uganda" fixed them and copied 12
+            # of the article's words instead (2026-10-23).
+            repair = check.repair_instruction + (
+                "\n\nIn the rewrite: use only facts the passages state, and say them "
+                "in your own words. Do not copy any run of the article's sentences or "
+                "lists; describe them plainly instead. Names of people, places, "
+                "awards and organisations may be given exactly.")
             repaired, usage2, error2 = self._generate(think=think, user_turn=
                 user_turn + "\n\n" + repair
             )

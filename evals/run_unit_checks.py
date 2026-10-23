@@ -111,8 +111,262 @@ for asked, want in [
     ("Is there any coverage on bitcoin?", "bitcoin"),
     ("bitcoin", "bitcoin"),
     ("Cholera in Nairobi", "Cholera in Nairobi"),
+    ("latest figures on TB", "TB"),
+    ("Show me the latest news about cholera", "cholera"),
+    ("Have you got any stories regarding sickle cell?", "sickle cell"),
 ]:
-    expect(f"not_covered subject of {asked!r}", not_covered._subject_as_typed(asked), want)
+    expect(f"subject_phrase({asked!r})", words.subject_phrase(asked), want)
+
+
+# --- Punctuation inside a name reads as a space: H. pylori, E. coli, Covid-19
+for term, text, want in [
+    ("h-pylori", "H. pylori, alcohol and smoking", True),
+    ("h pylori", "H.pylori infection", True),
+    ("e-coli", "E. coli outbreak", True),
+    ("covid 19", "Covid-19 deaths", True),
+    ("st-johns", "St. John's Ambulance", True),
+    ("u.s. aid", "US aid freeze", False),          # letters must still match
+]:
+    expect(f"appears({term!r}, {text!r})", words.appears(term, text), want)
+
+# --- The subject of a count question, whatever surrounds it
+from willo import archive  # noqa: E402
+for question, want in [
+    ("Hello, how many stories about cancer has willow health media covered?", ["cancer"]),
+    ("Hi Will-O! How many articles on malaria?", ["malaria"]),
+    ("How many stories are touching on alcohol", ["alcohol"]),
+    ("How many articles are there on Men's health?", ["men", "health"]),
+    ("How many videos has Willow made on mental health?", ["mental", "health"]),
+    ("How many pieces mention diabetes?", ["diabetes"]),
+    ("How many stories talk about SHA?", ["sha"]),
+    ("Number of articles regarding teenage pregnancy", ["teenage", "pregnancy"]),
+    ("How much has Willow covered dialysis?", ["dialysis"]),
+    ("Good morning, how many stories covering TB has Willow done?", ["tb"]),
+]:
+    expect(f"archive.subject_of({question!r})", archive.subject_of(question), want)
+
+# --- Small talk: greeting, name and pleasantry, in any combination
+from willo import smalltalk  # noqa: E402
+for message, want in [
+    ("Hey Will-O, how are you doing?", "wellbeing"),
+    ("how are you", "wellbeing"),
+    ("Hi there, how's it going?", "wellbeing"),
+    ("Hello Willo! How have you been?", "wellbeing"),
+    ("what's up", "wellbeing"),
+    ("Mambo vipi Will-O", "wellbeing"),
+    ("habari yako", "greeting"),
+    ("Good morning Will-O", "greeting"),
+    ("hello", "greeting"),
+    ("Thanks Will-O!", "thanks"),
+    ("asante sana", "thanks"),
+    ("ok bye", "farewell"),
+    ("How are you covering the nurses' strike?", None),     # a real question
+    ("Hello, how many stories about cancer?", None),
+    ("Hi, what's the latest on Ebola?", None),
+]:
+    got = smalltalk.handle(message)
+    expect(f"smalltalk({message!r})", got.kind.value if got else None, want)
+
+# --- "Latest" with a subject is the latest ON that subject
+from willo import recency  # noqa: E402
+for question, want in [
+    ("What is the latest story on Ebola", "Ebola"),
+    ("what is the latest news on ebola in kenya?", "ebola in kenya"),
+    ("Latest on cholera?", "cholera"),
+    ("Any new articles about SHA?", "SHA"),
+    ("What's the newest piece about malaria in Kisumu", "malaria in Kisumu"),
+    ("What's the latest article by Willow?", ""),
+    ("What is the latest story?", ""),
+    ("Whats new", ""),
+]:
+    expect(f"recency.subject({question!r})", recency.subject(question), want)
+
+# --- Naming a headline means THAT headline, not one sharing a few words
+from willo import answer  # noqa: E402
+shown = ["Ebola Preparedness at the Kenya-Uganda Border: A Conversation with Busia Health Leaders",
+         "The Missed Diagnosis: Journey of Kenya's Ebola Patient Zero",
+         "CHPs the biggest winners at Summit as president promises new phones, health cover, better pay"]
+for question, want in [
+    ("What has Willow published about Ebola: Why Kenya-Uganda border will remain open?", ""),
+    ("Tell me about the missed diagnosis", shown[1]),
+    ("What has Willow published about Ebola Preparedness at the Kenya-Uganda Border?", shown[0]),
+    ("more on CHPs the biggest winners at Summit", shown[2]),
+    ("Kenya-Uganda border news", ""),
+]:
+    expect(f"_headline_shown({question!r})", answer._headline_shown(question, shown), want)
+
+# --- An answer that talks about its own inputs, or sends readers elsewhere
+from willo.output_checks import check_meta  # noqa: E402
+for text, held in [
+    ("None of the provided sources indicate which story has more views.", True),
+    ("The closest context mentions payment arrears.", True),
+    ("The passages do not say how many CHPs there are.", True),
+    ("Based on the supplied articles, Kenya has 107,000 CHPs.", True),
+    ("For precise data, contact the Ministry of Health.", True),
+    ("Check the WHO website for the latest figures.", True),
+    ("Willow reported in 2026 that Kenya has 107,800 CHPs.", False),
+    ("Willow reported that the Ministry of Health promised new phones.", False),
+]:
+    expect(f"check_meta({text!r}) held", bool(check_meta(text)), held)
+
+# --- British and American spellings, and accents, are one word to the checks
+for a, b in [
+    ("centred", "centered"), ("people-centred", "people-centered"), ("centre", "center"),
+    ("colour", "color"), ("behaviours", "behaviors"), ("labour", "labor"), ("tumour", "tumor"),
+    ("organisation", "organization"), ("prioritising", "prioritizing"), ("mobilised", "mobilized"),
+    ("analyse", "analyze"), ("paediatric", "pediatric"), ("anaemia", "anemia"),
+    ("haemorrhage", "hemorrhage"), ("anaesthesia", "anesthesia"), ("diarrhoea", "diarrhea"),
+    ("foetus", "fetus"), ("oesophageal", "esophageal"), ("programme", "program"),
+    ("catalogue", "catalog"), ("travelled", "traveled"), ("counselling", "counseling"),
+    ("licence", "license"), ("biomédicale", "biomedicale"), ("Niño", "nino"),
+]:
+    expect(f"stem({a!r}) == stem({b!r})", words.stem(a) == words.stem(b), True)
+for a, b in [("shoe", "she"), ("four", "for"), ("hour", "her"), ("heroes", "heres"),
+             ("canoes", "canes"), ("filled", "filed"), ("string", "stering")]:
+    expect(f"stem({a!r}) != stem({b!r})", words.stem(a) != words.stem(b), True)
+for term, text in [("pediatric anesthesia", "Kenya's paediatric anaesthesia workforce"),
+                   ("diarrhea", "diarrhoea in children"), ("people-centered", "a people-centred approach")]:
+    expect(f"appears({term!r}, {text!r})", words.appears(term, text), True)
+
+# The grounding check's first stage: no spelling or accent variant is a suspect.
+from willo.output_checks import unsupported_terms  # noqa: E402
+for answer_text, source_text in [
+    ("Rwanda took a people-centered approach to coverage.", "Rwanda took a people-centred approach to coverage."),
+    ("CEPI supports the Institut National de Recherche Biomedicale.", "CEPI supports the Institut National de Recherche Biomédicale (INRB)"),
+    ("Kenya's pediatric anesthesia workforce is small.", "Kenya's paediatric anaesthesia workforce is small."),
+    ("Diarrhea can trigger kidney injury.", "Diarrhoea can trigger acute kidney injury."),
+]:
+    expect(f"unsupported_terms({answer_text!r})", unsupported_terms(answer_text, {"u": source_text}), [])
+
+# --- A figure given to the wrong place or group
+from willo import grounding  # noqa: E402
+eastern = ("Researchers on gynaecological cancers found that Eastern Africa has highest incidence "
+           "of such cancers globally. Eastern Africa records some of the lowest cancer incidence "
+           "rates in the world, at 99.8 new cases per 100,000 men, roughly a third of the rate "
+           "seen in Australia, New Zealand or Northern Europe.")
+for claim, article, flagged in [
+    ("Kenya's gynaecological cancer incidence rate is 99.8 per 100,000 men.", eastern, True),
+    ("Eastern Africa records 99.8 new cancer cases per 100,000 men.", eastern, False),
+    ("Kenya recorded 5,845 new cervical cancer cases.", "The country records about 5,845 new cervical cancer cases a year.", False),
+    ("Women aged 45 to 59 account for 43 per cent of cases.", "Men aged 45-59 account for 43 per cent of cases, women 20 per cent.", True),
+    ("Men aged 45 to 59 account for 43 per cent of cases.", "Men aged 45-59 account for 43 per cent of cases, women 20 per cent.", False),
+    ("Embu's malnutrition rate stands at 19.9%.", "Kirinyaga 12.1% Murang'a 15.0% Embu 19.9% Meru 14.2%", False),
+    ("Rwanda vaccinated 90 per cent of girls.", "Uganda vaccinated 90 per cent of girls; Rwanda reached 70 per cent.", True),
+]:
+    expect(f"_figure_misbound({claim!r}) flagged", bool(grounding._figure_misbound(claim, article)), flagged)
+
+# --- House style on every answer, never on Willow's own words
+from willo.output_checks import house_style  # noqa: E402
+title = "Teen, Pregnant & Alone – A Journey Through Kenya's Health System"
+for text, keep, want in [
+    ("thank you for asking—hope you are well", [], "thank you for asking, hope you are well"),
+    ("Yes — Willow reported it.", [], "Yes, Willow reported it."),
+    ("girls aged 15–19 in Narok", [], "girls aged 15 to 19 in Narok"),
+    (f'in "{title}": the piece', [title], f'in "{title}": the piece'),
+    ("“A cholera outbreak — 21 dead — spread.” Then — more.", [], "“A cholera outbreak — 21 dead — spread.” Then, more."),
+    ("No dashes here.", [], "No dashes here."),
+]:
+    expect(f"house_style({text!r})", house_style(text, keep), want)
+
+# --- Questions about Willow itself: its sections, Will-O, the organisation
+from willo import about_willow  # noqa: E402
+for question, want in [
+    ("What goes on in Willow's data centre", "Data Centre"),
+    ("what's in the data center?", "Data Centre"),
+    ("Show me your podcasts", "Willow Podcasts"),
+    ("Anything new in Willow TV?", "Willow TV"),
+    ("What are the latest fact checks?", "Fact Check & Explainers"),
+    ("Willow's opinion pieces", "Opinions"),
+    ("show me the photo essays", "Photo Essays"),
+    ("What's in the Women's Health section?", "Women's Health"),
+    ("What has Willow reported about women's health?", None),   # a subject question
+    ("Data on malaria in Kisumu", None),
+    ("What is Willow's data on HIV?", None),
+    ("What has Willow published on SHA?", None),
+]:
+    expect(f"about_willow.section({question!r})", about_willow.section(question), want)
+
+for message, want in [
+    ("What can you do?", "about_me"),
+    ("who are you", "about_me"),
+    ("What are you?", "about_me"),
+    ("Are you a bot?", "about_me"),
+    ("are you human", "about_me"),
+    ("How do you work?", "about_me"),
+    ("Who made you?", "about_me"),
+    ("What is Will-O?", "about_me"),
+    ("how can you help me", "about_me"),
+    ("Who are you quoting in the SHA story?", None),
+]:
+    got = smalltalk.handle(message)
+    expect(f"smalltalk({message!r})", got.kind.value if got else None, want)
+
+for question, want in [
+    ("What is Willow Health Media?", True),
+    ("Tell me about Willow", True),
+    ("Who runs Willow?", True),
+    ("Who are Willow's journalists?", True),
+    ("Who founded Willow Health Media", True),
+    ("How can I contact Willow?", True),
+    ("How can I support Willow?", True),
+    ("Can I republish Willow's articles?", True),
+    ("Who is on Willow's board?", True),
+    ("Does Willow have a newsletter?", True),
+    ("What has Willow reported about SHA?", False),
+    ("What's the latest article by Willow?", False),
+    ("What did Willow publish on cholera?", False),
+    ("What goes on in Willow's data centre", False),
+    ("How many stories has Willow done on TB?", False),
+]:
+    expect(f"about_willow.asks_about_willow({question!r})", about_willow.asks_about_willow(question), want)
+
+# --- Readership: Will-O has no figures on what people read
+for question, want in [
+    ("which story as more views", True),
+    ("Which article has the most views?", True),
+    ("What's your most read story?", True),
+    ("most popular video on Willow", True),
+    ("Which piece got the most shares this week?", True),
+    ("What is Willow's readership?", True),
+    ("How many people read the SHA story?", True),
+    ("What are the views of doctors on SHA?", False),       # opinions, not page views
+    ("Why are vaccines popular in Kenya?", False),
+    ("What has Willow reported about mental health?", False),
+]:
+    expect(f"about_willow.asks_readership({question!r})", about_willow.asks_readership(question), want)
+
+# --- More of the model talking about its inputs or sending readers elsewhere
+for text, held in [
+    ("The closest data mentions payment arrears in 15 counties.", True),
+    ("For detailed figures, check the latest reports or contact local health authorities.", True),
+    ("Please consult your county health department.", True),
+    ("The closest published piece is about cholera.", False),   # Will-O's own not-covered line
+    ("Willow reported that county health officials visited the camp.", False),
+]:
+    expect(f"check_meta({text!r}) held", bool(check_meta(text)), held)
+
+# --- A sentence from a page's navigation is not a finding
+from willo import findings  # noqa: E402
+for sentence, noise in [
+    ("About Us Quick Links Meet The Board Meet the Gang Contact Us Willow Health Media is Kenya’s first independent newsroom.", True),
+    ("Home News Health Briefs In-Depth Opinions Data Centre", True),
+    ("Willow Health Media is Kenya’s first independent, digital newsroom dedicated to health.", False),
+    ("The Social Health Authority (SHA) holds data on 27 million patients.", False),
+]:
+    expect(f"findings.is_navigation({sentence[:40]!r})", findings.is_navigation(sentence), noise)
+
+# --- "How are you" is answered with fixed copy, as "what can you do" is
+reply = smalltalk.handle("Hey Will-O, how are you doing?")
+expect("wellbeing reply says how Will-O is", "doing well" in (reply.text if reply else ""), True)
+
+# --- The regression cases themselves load: a YAML slip fails here, in seconds
+import yaml  # noqa: E402
+try:
+    cases = yaml.safe_load((Path(__file__).with_name("regressions.yaml")).read_text(encoding="utf-8"))
+    expect("regressions.yaml: every case has id and ask",
+           all(isinstance(c, dict) and c.get("id") and c.get("ask") for c in cases), True)
+except yaml.YAMLError as exc:
+    failures.append(f"regressions.yaml does not parse: {exc}")
 
 
 if failures:

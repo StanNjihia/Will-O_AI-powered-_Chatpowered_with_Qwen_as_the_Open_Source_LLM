@@ -46,6 +46,26 @@ _NOISE = re.compile(r"^\s*\[(photo|image|video)|^\s*(also read|read more|related
                     r"|^\s*accompanies the (article|story|piece)\b", re.I)
 
 
+def is_navigation(sentence: str) -> bool:
+    """A site menu or link bar fused onto a sentence: six or more capitalised
+    words in a row before any ordinary word. "About Us Quick Links Meet The
+    Board Meet the Gang Contact Us Willow Health Media is..." was quoted as
+    the finding of the Who We Are page (2026-10-23). A real sentence opens
+    with at most a name or two ("The Social Health Authority (SHA) holds")."""
+    run = 0
+    for w in re.findall(r"[^\s]+", sentence or ""):
+        word = w.strip("()[],.:;\"'“”")
+        if not word:
+            continue
+        if word[0].isupper() or word[0].isdigit():
+            run += 1
+            if run >= 6:
+                return True
+        else:
+            return False
+    return False
+
+
 def _article(url: str) -> tuple[str, list[str]]:
     with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
         # The article's own text, not a dashboard published at the same
@@ -95,7 +115,8 @@ def key_sentence(url: str, question: str = "") -> str | None:
         words = s.split()
         if not (MIN_WORDS <= len(words) <= MAX_WORDS):
             continue
-        if _NOISE.search(s) or s.endswith("?") or s.count("“") != s.count("”"):
+        if (_NOISE.search(s) or is_navigation(s) or s.endswith("?")
+                or s.count("“") != s.count("”")):
             continue
         low = lowered[i]
         overlap = sum(weight[t] for t in terms if re.search(rf"\b{re.escape(t)}", low))
@@ -156,8 +177,13 @@ def fallback_text(results, question: str, lead: str = "") -> tuple[str, str | No
         when = f" in {months[int(m) - 1]} {y}" if m.isdigit() and 1 <= int(m) <= 12 else f" in {y}"
     if not sentence:
         return f"{lead}\n- {top.title}\n  {top.url}".strip(), None
-    text = (f"Willow reported{when}, in \"{top.title}\": “{sentence}”\n"
-            f"{top.url}")
+    if getattr(top, "doc_type", "") == "pages":
+        # One of Willow's own pages ("Who We Are", "Contact Us") is not
+        # reporting, and has no publication date worth giving.
+        text = f"Willow's \"{top.title}\" page says: “{sentence}”\n{top.url}"
+    else:
+        text = (f"Willow reported{when}, in \"{top.title}\": “{sentence}”\n"
+                f"{top.url}")
     return (f"{lead}\n\n{text}" if lead else text), sentence
 
 

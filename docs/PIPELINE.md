@@ -23,9 +23,10 @@ checked before a reader sees it.
 | Step | What happens | Owner |
 |---|---|---|
 | -1 Crisis | distress, violence or emergency: fixed reply, never overruled, never logged | `crisis.py` |
-| 0a Courtesy | "hello", "thanks", "bye" | `smalltalk.py` |
+| 0a Courtesy | "hello", "how are you", "what can you do?", "thanks", "bye": greeting, address and pleasantry in any combination | `smalltalk.py` |
 | 0c Archive counts | "How many stories about cancer...": counted from the whole archive | `archive.py` |
-| 0d Recency | "What's the latest?" | `recency.py` |
+| 0d' Willow's sections | "What goes on in Willow's data centre": that section's pieces, newest first, from the sections the site files each piece under | `about_willow.py` |
+| 0d Recency | "What's the latest?" the newest pieces; "the latest on Ebola" the newest pieces ON Ebola | `recency.py`, `answer.py` (`_latest_on`) |
 
 ## Working out what was asked
 
@@ -43,6 +44,7 @@ checked before a reader sees it.
 |---|---|---|
 | 1 Retrieval | keyword search (SQLite FTS5), coverage judged on the reader's words, then reranked by meaning (bge-small) | `retrieve.py`, `embeddings.py` |
 | Swahili, Sheng | glossary terms searched in English | `multilingual.py` |
+| Willow itself | "What is Willow Health Media?", "How can I contact Willow?": searched in Willow's own pages (Who We Are, Team, Contact Us...) | `about_willow.py` |
 | Spelling | "Did you mean", learned corrections | `spelling.py`, `learned_spelling.py`, `normalise.py` |
 
 ## Answered by code, from the search
@@ -73,11 +75,13 @@ checked before a reader sees it.
 | Figures | a number no passage contains | `output_checks.py` |
 | Quote budget | too much of one article quoted across a conversation | `output_checks.py` (`QuoteLedger`) |
 | Archive count | "Willow has published 3 stories on..." when the archive says otherwise | `archive.py` |
+| Script | letters from another writing system the sources do not use ("不受") | `output_checks.py` |
+| Own inputs | "the provided sources", "the closest context", "contact the Ministry" | `output_checks.py` (`check_meta`) |
 | Grounding | a claim about cost, eligibility, treatment or a named person the article does not make | `grounding.py` |
 
-A draft that fails only on wording or length gets one rewrite in the
-model's own words. Anything else, or a second failure, is withheld and the
-reader gets the code-written fallback: `fallback.py`.
+Every draft that fails gets one quick rewrite, told why it was held. A
+second failure is withheld and the reader gets the code-written fallback
+(`fallback.py`), where quoting Willow's sentence is the last resort.
 
 ## After the checks
 
@@ -85,6 +89,7 @@ reader gets the code-written fallback: `fallback.py`.
 |---|---|---|
 | Tidy | markdown removed, no em or en dashes, emoji rules | `answer.py`, `emoji.py` |
 | Spelling note | "Showing results for diarrhoea." | `answer.py` |
+| Remember | whatever the reader was just shown becomes "the article" | `answer.py` (`_remember_shown`) |
 | Log | anonymous, redacted, 30 days, crisis text never stored | `service/conversations.py` |
 
 ## Around the pipeline

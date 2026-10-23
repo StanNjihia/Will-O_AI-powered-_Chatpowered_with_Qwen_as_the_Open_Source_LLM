@@ -30,7 +30,7 @@ from contextlib import closing
 
 from willo import dodges, findings, retrieve
 from willo import words as _words
-from willo.output_checks import strip_markdown
+from willo.output_checks import house_style, strip_markdown
 
 log = logging.getLogger(__name__)
 
@@ -135,8 +135,7 @@ def teaser(session, question: str, results: retrieve.Results) -> tuple[str, str]
         finding = re.sub(r"https?://\S+", "", strip_markdown(text))
         finding = " ".join(finding.split())
         # House style, as for every answer: no em or en dashes.
-        finding = re.sub(r"(\d)\s*[–—]\s*(\d)", r"\1 to \2", finding)
-        finding = re.sub(r"\s*[–—]\s*", ", ", finding)
+        finding = house_style(finding, [top.title])
         draft = f"{finding}\n{top.url}"
         check = session._screen(draft, sources, one, 45, question)
         if check.ok:

@@ -14,11 +14,11 @@ answered here: the model points to the closest piece, which is useful.
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from contextlib import closing
 
 from willo import archive, retrieve
+from willo import words as _words
 
 _EVERYTHING = "Everything Willow publishes is at willowhealthmedia.org."
 
@@ -37,22 +37,7 @@ def unused_subject(asked: str) -> str | None:
 
 def bare_topic(asked: str) -> str:
     """The answer for a bare topic the search did not cover."""
-    return f"Willow hasn't reported on {_subject_as_typed(asked)}. {_EVERYTHING}"
-
-
-# The asking words before a bare topic: "Any piece on el-nino?" was answered
-# "Willow hasn't reported on Any piece on el-nino" (2026-10-23).
-_ASKING = re.compile(
-    r"^\s*(?:is there\s+|are there\s+|do you have\s+|got\s+)?"
-    r"(?:any|anything|something|some|a|the)?\s*"
-    r"(?:pieces?|stor(?:y|ies)|articles?|reports?|reporting|coverage|news|videos?)?\s*"
-    r"(?:on|about|regarding|covering|for)\s+", re.I)
-
-
-def _subject_as_typed(asked: str) -> str:
-    """The reader's subject in their own words, asking words removed."""
-    text = asked.strip().rstrip(".?!").strip()
-    return _ASKING.sub("", text, count=1).strip() or text
+    return f"Willow hasn't reported on {_words.subject_phrase(asked)}. {_EVERYTHING}"
 
 
 __all__ = ["bare_topic", "unused_subject"]

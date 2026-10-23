@@ -602,7 +602,7 @@ with the newsroom.
 | Setting | Default | What it does |
 |---|---|---|
 | `WILLO_TOOLS` | on (`1`) | `0` turns the archive tools off |
-| `WILLO_RETRY_WITHHELD` | off (`0`) | `1` regenerates a draft that fails the checks (25 to 40 s more) instead of answering with Willow's own key sentence |
+| `WILLO_RETRY_WITHHELD` | off (`0`) | Every held draft gets one quick rewrite (about 7 s). `1` makes that rewrite reason first (25 to 40 s), which passes more often but is slower |
 
 Reasoning ("thinking") is on only for quantities, comparisons, dashboards and
 data intents (`willo/reasoning.py`). It was switched off for overviews after

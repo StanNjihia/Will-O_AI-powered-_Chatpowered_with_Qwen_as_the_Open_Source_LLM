@@ -60,6 +60,36 @@ _PATTERNS = [
 DEFAULT_LIMIT = 3
 
 
+# "the latest ON Ebola", "any new articles ABOUT SHA", "latest news on
+# cholera in Kenya": recency attached to a subject. The subject is what
+# follows the topic word. "the latest figures on TB" is not this: figures are
+# a subject question, so only publication words, news or nothing may sit
+# between the recency word and the topic word.
+_LATEST_ON = re.compile(
+    r"\b(?:latest|newest|most\s+recent|recent|new|current)\s+"
+    rf"(?:(?:{_PUBLICATION}|news|updates?|developments?)\s+)?"
+    r"(?:on|about|regarding|concerning|covering|of|for)\s+(?P<subject>.+?)\s*[?.!]*\s*$",
+    re.I)
+_BY_WILLOW = re.compile(r"\s+(?:by|from|at)\s+(?:willow(?:\s+health\s+media)?|you)\s*$", re.I)
+_NOT_A_SUBJECT = re.compile(r"(?:willow(?:\s+health\s+media)?|you|it|this|that|them)", re.I)
+
+
+def subject(message: str) -> str:
+    """The subject of "what's the latest on X?", as the reader wrote it, or
+    "" when the question is about recency itself.
+
+    "What is the latest story on Ebola" was answered with the newest piece
+    overall, about medical devices, and "what is the latest news on ebola in
+    kenya?" with "Willow has not covered the latest news on Ebola"
+    (2026-10-23): recency without its subject.
+    """
+    m = _LATEST_ON.search(message or "")
+    if not m:
+        return ""
+    found = _BY_WILLOW.sub("", m.group("subject").strip())
+    return "" if _NOT_A_SUBJECT.fullmatch(found) else found
+
+
 def wants_recent(message: str) -> bool:
     """Is this a question about what was published lately, rather than about
     a subject?

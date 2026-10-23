@@ -251,7 +251,9 @@ def browse(question: str, results: "retrieve.Results") -> Listing | None:
         return {"url": h.url, "title": h.title, "published": (h.published or "")[:10]}
 
     by_date = lambda h: h.published or ""
-    topic = " ".join(question.split()).rstrip(".?!")
+    # The subject as the reader wrote it, asking words off ("latest figures
+    # on TB" is TB): see words.subject_phrase.
+    topic = _words.subject_phrase(" ".join(question.split()))
     subject = " ".join(subjects)
 
     if in_place:

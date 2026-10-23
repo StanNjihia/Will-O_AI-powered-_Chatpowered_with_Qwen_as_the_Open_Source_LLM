@@ -448,7 +448,17 @@ def unsupported_terms(answer: str, sources: dict[str, str], question: str = "") 
     # Known words are read down to three letters: an article saying "lab"
     # supports an answer saying "labs", though "lab" is too short to be a
     # suspect itself (2026-10-13).
-    known = {_stem(w) for w in _KNOWN.findall(supplied.lower())}
+    #
+    # Folded first (words.fold), so an accent cannot split a word: read raw,
+    # "Biomédicale" became "biom" and "dicale", and an answer writing
+    # "Biomedicale" was held for a word the article contains (2026-10-23).
+    # The parts of a hyphenated word are known too, so "people-centred"
+    # supports "centred".
+    known = set()
+    for w in _KNOWN.findall(_words.fold(supplied)):
+        known.add(_stem(w))
+        if "-" in w:
+            known.update(_stem(p) for p in w.split("-") if len(p) >= 3)
     seen, out = set(), []
     for word in _words.content(without_links(answer)):
         stem = _stem(word)
@@ -613,6 +623,14 @@ def without_reader_quote(answer: str, question: str) -> str:
     return " ".join(_READER_MASK if m else w for w, m in zip(a, masked))
 
 
+# Two or more capitalised words in a row, with the small words names carry
+# ("Institut National de Recherche Biomédicale", "5th Keturah Mental Health
+# Awards", "Primary Healthcare Fund").
+_NAME_SPAN = re.compile(
+    r"\b(?:\d+(?:st|nd|rd|th)\s+)?[A-Z][\w’'-]*"
+    r"(?:\s+(?:(?:of|the|and|de|du|des|la|for|on|in|&)\s+)?[A-Z][\w’'-]*)+")
+
+
 def check_verbatim(answer: str, sources: dict[str, str], question: str = "") -> list[str]:
     """Reject an answer that copies a run of any source article.
 
@@ -624,6 +642,12 @@ def check_verbatim(answer: str, sources: dict[str, str], question: str = "") -> 
     # counting it as one accused an answer of lifting the very headline it was
     # linking to.
     answer = without_reader_quote(without_links(answer), question)
+    # A proper name is not prose: an award, a law, a fund or an institution
+    # can only be named the way the article names it. Counted as copying,
+    # "won the Media Impact Mental Health Award at the 5th Keturah Mental
+    # Health Awards" held two rewrites in a row (2026-10-23). A name breaks
+    # a run rather than lengthening it.
+    answer = _NAME_SPAN.sub(" qxname ", answer)
     for url, body in sources.items():
         run_len, run = longest_verbatim_run(answer, body)
         if run_len > MAX_VERBATIM_RUN:
@@ -748,6 +772,35 @@ class QuoteLedger:
         return {w for w in shared if len(w) > 3}
 
 
+def house_style(text: str, keep: list[str] | tuple = ()) -> str:
+    """Willow's house style on Will-O's own words: no em or en dashes.
+
+    A comma takes the dash's place, never a hyphen; between numbers it is a
+    range ("aged 15–19" reads "aged 15 to 19"). Willow's own words are left
+    exactly as published: the headlines in `keep`, and any sentence in
+    curly quotes, since changing a dash there would misquote Willow.
+
+    One function for every answer, applied by Session.ask. It used to be
+    written out on the model's path and in the summary teaser only, so a
+    drafted small-talk reply ("thank you for asking—hope you're well")
+    reached a reader with an em dash (2026-10-23).
+    """
+    if not text or not re.search(r"[–—]", text):
+        return text
+    protected: list[str] = []
+
+    def hold(match: re.Match) -> str:
+        protected.append(match.group(0))
+        return f"\x00{len(protected) - 1}\x00"
+
+    for title in sorted({t for t in keep if t and re.search(r"[–—]", t)}, key=len, reverse=True):
+        text = re.sub(re.escape(title), hold, text)
+    text = re.sub(r"“[^”]*”", hold, text)
+    text = re.sub(r"(\d)\s*[–—]\s*(\d)", r"\1 to \2", text)
+    text = re.sub(r"\s*[–—]\s*", ", ", text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: protected[int(m.group(1))], text)
+
+
 def _is_latin(ch: str) -> bool:
     # Basic Latin to Latin Extended-B, IPA, and Latin Extended Additional:
     # every letter Willow's English, Swahili and Sheng copy uses.
@@ -774,6 +827,46 @@ def check_script(answer: str, sources: dict[str, str], question: str = "") -> li
         return []
     sample = "".join(dict.fromkeys(foreign))[:12]
     return [f"writes in another script, not in the sources: {sample}"]
+
+
+# Will-O talking about its own inputs, or sending readers somewhere other
+# than Willow's reporting. Readers saw "None of the provided sources
+# indicate...", "the closest context mentions..." and "For precise data,
+# contact the Ministry of Health" (2026-10-23). Matched as families of
+# phrasing, not sentences.
+_META = re.compile(
+    r"\b(?:provided|supplied|given|available|retrieved|above|following|attached)\s+"
+    r"(?:sources?|passages?|context|texts?|information|documents?|articles?|excerpts?|materials?)\b"
+    r"|\b(?:the|these|those|this)\s+(?:passages?|contexts?|excerpts?|snippets?)\b"
+    r"|\bclosest\s+(?:context|passages?|sources?|data|information|mentions?|text)\b|\bin\s+the\s+context\b"
+    r"|\bbased\s+on\s+(?:the\s+)?(?:sources|passages|context|information\s+provided)\b", re.I)
+_ELSEWHERE = re.compile(
+    r"\b(?:contact|consult|check\s+with|reach\s+out\s+to|visit|refer\s+to|check|see|ask)\s+"
+    r"(?:the\s+|your\s+|their\s+|a\s+|an\s+)?"
+    r"(?:(?:local|county|national|relevant|latest|official|government|nearest|regional)\s+)*"
+    r"(?:health\s+)?(?:ministry|moh\b|who\b|world\s+health\s+organi[sz]ation|authorit(?:y|ies)|"
+    r"officials?|departments?|agenc(?:y|ies)|websites?|reports?|data\s+sources?|"
+    r"organi[sz]ations?|government\s+\w+|official\s+\w+)", re.I)
+
+
+def check_meta(answer: str) -> list[str]:
+    """An answer that talks about its sources or points readers elsewhere.
+
+    Will-O speaks as a guide to Willow's reporting: it never mentions the
+    passages it was given, and it sends readers to Willow's pieces, not to
+    other organisations. Reporting that an organisation DID something is
+    fine ("the Ministry of Health promised..."); telling the reader to go to
+    it is not.
+    """
+    text = without_links(answer or "")
+    problems = []
+    meta = _META.search(text)
+    if meta:
+        problems.append(f"talks about its own sources: \"{meta.group(0)}\"")
+    away = _ELSEWHERE.search(text)
+    if away:
+        problems.append(f"sends the reader elsewhere: \"{away.group(0)}\"")
+    return problems
 
 
 def screen_response(
@@ -807,6 +900,7 @@ def screen_response(
     violations += check_figures(answer, sources, question)
     violations += check_phishing(answer)
     violations += check_script(answer, sources, question)
+    violations += check_meta(answer)
     if ledger is not None:
         # Same exemption for the quote budget: words the reader supplied are
         # not drawn down from their allowance.
@@ -824,7 +918,8 @@ def screen_response(
             "fact and stops, rather than covering everything the piece found; "
             "never copies more than "
             f"{MAX_VERBATIM_RUN} consecutive words from the source; is written "
-            "entirely in English; and cites "
+            "entirely in English; never mentions sources, passages or context "
+            "and never sends the reader to another organisation; and cites "
             "only URLs present in the supplied context. Your job is to send "
             "the reader to the article, not to save them the trip."
         ),
