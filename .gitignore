@@ -54,3 +54,9 @@ training/intent/pipeline_report.json
 # Rebuilt from the code: the answer cache and trained model weights.
 cache/
 models/
+
+# The adapter training environment and its outputs: large, rebuilt by
+# training/preference/train_dpo.py.
+.venv-train/
+training/preference/adapter/
+training/preference/runs/
