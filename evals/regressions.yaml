@@ -203,3 +203,19 @@
   ask: How many CHP's are there in Kenya?
   not_contains: [busy despite the rain, Mean streets]
   matches: ['CHP|community health']
+
+- id: topic-follow-up-new-place
+  reported: 2026-10-23
+  why: after a topic list, "and in Mombasa?" was tied to the list's first article
+  turns: ["cancer in nairobi"]
+  ask: and in Mombasa?
+  kind: topic
+  matches: ['cancer in Mombasa']
+
+- id: topic-follow-up-new-subject
+  reported: 2026-10-23
+  why: the same rule the other way round, a new subject keeps the place
+  turns: ["Cholera in Nairobi"]
+  ask: what about malaria?
+  kind: topic
+  matches: ['malaria in Nairobi']

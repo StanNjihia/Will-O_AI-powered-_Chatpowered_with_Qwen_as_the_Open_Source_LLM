@@ -4,6 +4,9 @@
 # bot will ever emit to someone who may be in immediate danger, and a wrong
 # number is worse than no number.
 #
+# `name`, `numbers`, `hours` and `cost` are shown to readers exactly as
+# written: plain words, no dashes, no notes. Notes go in `note`.
+#
 # Two rules govern this file:
 #
 #   1. Nothing here may come from a model's memory. Every entry carries a
@@ -29,38 +32,73 @@ universal_emergency:
   source: "Widely published national emergency short codes"
 
 # -----------------------------------------------------------------------------
-# Mental health and suicide prevention
+# Mental health and suicide prevention   (shown for self-harm signals)
 #
-# STATUS: NOT YET APPROVED. Found via secondary sources only -- a helpline
-# directory and Kenya Red Cross social posts from 2018-2019. Nobody at Willow
-# has called these yet. Until someone does and flips the flag, Will-O will not
+# STATUS: NOT YET APPROVED. Entries marked "list supplied by Stanley,
+# 2026-10-23" came from a helpline list Stanley pasted into the build
+# session; older entries came from secondary sources. Nobody at Willow has
+# called them yet. Until someone does and flips the flag, Will-O will not
 # show them.
 #
 # To approve: call the number, confirm it answers and the hours are right,
-# update `verified_on`, set `newsroom_approved: true`.
+# update `verified_on`, set `newsroom_approved: true`. Order matters: the
+# self-harm reply shows the first three approved entries, so put the 24-hour,
+# free lines first.
 # -----------------------------------------------------------------------------
 mental_health:
   - name: "Kenya Red Cross counselling line"
     numbers: ["1199"]
-    hours: "Reported as 24/7"
-    cost: "Toll-free on Safaricom"
+    hours: "Open 24 hours"
+    cost: "Free"
     fallback_number: "+254 703 037 000"
     newsroom_approved: false
     verified_on: null
-    source: "Kenya Red Cross social media; https://redcross.or.ke/contact-us/"
-    note: "Primary claim dates to 2018-2019 posts. Confirm still operating."
+    source: "List supplied by Stanley, 2026-10-23; earlier: Kenya Red Cross social media, https://redcross.or.ke/contact-us/"
+    note: >
+      Stanley's list also gives 1190 as a Red Cross 24/7 mental health line,
+      but the same list gives 1190 as the one2one youth hotline (see
+      child_youth). Confirm which service answers 1190 before approving
+      either use of it.
 
   - name: "Befrienders Kenya"
     numbers: ["+254 722 178 177"]
-    hours: "Reported Mon-Fri, 09:00-17:00 -- NOT 24 hours"
-    cost: "Free; phone, SMS and WhatsApp"
+    hours: "Monday to Friday, 9am to 5pm only, not 24 hours"
+    cost: "Free by phone, SMS or WhatsApp"
     newsroom_approved: false
     verified_on: null
-    source: "https://befrienders.org/find-support-now/befrienders-kenya/"
+    source: "List supplied by Stanley, 2026-10-23; https://befrienders.org/find-support-now/befrienders-kenya/"
     note: >
-      Business hours only. If shown, the response must say so, or someone in
-      crisis at 2am calls a line that does not answer and concludes nobody is
-      coming.
+      Suicide prevention and emotional support. Stanley's list gives no hours;
+      befrienders.org gave business hours only. Confirm the hours when you
+      call: if shown, the reply must say them, or someone in crisis at 2am
+      calls a line that does not answer.
+
+  - name: "Emergency Medicine Kenya Foundation mental health line"
+    numbers: ["0800 723 253"]
+    hours: null
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Hours not given. Confirm them when you call."
+
+  - name: "Chiromo Hospital Group"
+    numbers: ["0800 220 000"]
+    hours: null
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "A private hospital group's support line. Confirm hours and that callers are not charged for counselling."
+
+  - name: "Mathari National Teaching and Referral Hospital"
+    numbers: ["0713 699 715"]
+    hours: null
+    cost: "Ordinary mobile rate"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Government referral hospital for mental illness: a hospital line, not a counselling line. Decide whether it belongs in a crisis reply."
 
   - name: "Niskize"
     numbers: ["0900 620 800"]
@@ -70,16 +108,91 @@ mental_health:
     verified_on: null
     source: "findahelpline.com Kenya listing"
     note: >
-      Do not approve until the call cost is confirmed. Routing a distressed
-      caller to a premium-rate line would be an unacceptable outcome.
+      Not on Stanley's 2026-10-23 list. Do not approve until the call cost is
+      confirmed. Routing a distressed caller to a premium-rate line would be
+      an unacceptable outcome.
 
 # -----------------------------------------------------------------------------
-# Gender-based violence
-# Willow reports on GBV, so readers will ask. Left empty deliberately rather
-# than filled from model memory -- the newsroom should supply the lines it
-# already trusts and has used in its own reporting.
+# Gender-based and domestic violence   (shown for violence-happening-now signals)
+# STATUS: NOT YET APPROVED. Same rule as above.
 # -----------------------------------------------------------------------------
-gender_based_violence: []
+gender_based_violence:
+  - name: "National GBV Helpline (Healthcare Assistance Kenya)"
+    numbers: ["1195"]
+    hours: null
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+
+  - name: "Coalition on Violence Against Women (COVAW)"
+    numbers: ["0800 720 553"]
+    hours: "Open 24 hours"
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Support for women and girls."
+
+  - name: "Gender Violence Recovery Centre (GVRC)"
+    numbers: ["0800 720 565"]
+    hours: null
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+
+  - name: "GBV SMS line"
+    numbers: ["SMS 1198", "SMS 21094"]
+    hours: null
+    cost: null
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Text only. Confirm both short codes still answer and whether texting is free."
+
+# -----------------------------------------------------------------------------
+# Not yet used by any crisis reply. Kept here so the newsroom can verify them
+# now and decide later where they belong (a child in distress, someone
+# describing addiction, an LGBTQIA+ reader). Same approval rule.
+# -----------------------------------------------------------------------------
+child_youth:
+  - name: "Childline Kenya"
+    numbers: ["116"]
+    hours: "Open 24 hours"
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "National child helpline for children and adolescents in distress."
+
+  - name: "one2one youth hotline"
+    numbers: ["1190"]
+    hours: null
+    cost: null
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Same list gives 1190 as a Red Cross mental health line too. Confirm which service answers."
+
+substance_use:
+  - name: "NACADA helpline"
+    numbers: ["1192"]
+    hours: "Open 24 hours"
+    cost: "Toll-free"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+
+lgbtqia:
+  - name: "Bold Network Africa"
+    numbers: ["0705 227 227"]
+    hours: "8am to 8pm"
+    cost: "Ordinary mobile rate"
+    newsroom_approved: false
+    verified_on: null
+    source: "List supplied by Stanley, 2026-10-23"
+    note: "Mental health support for LGBTQIA+ people."
 
 # -----------------------------------------------------------------------------
 # Secure tip submission

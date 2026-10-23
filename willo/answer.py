@@ -659,6 +659,9 @@ class Session:
         # when the session ends. See service/app.py _record_visit.
         self.started: float = time.time()
         self.last_titles: list[str] = []
+        # The last bare topic answered with a list ("cancer in nairobi"), so
+        # "and in Mombasa?" can be rebuilt from it. See followup.rebuild_topic.
+        self.last_topic: str = ""
         # This turn's retrieval, kept only long enough to build the follow-up
         # suggestion from the hits the answer did not lead with.
         self.last_results: "retrieve.Results | None" = None
@@ -826,6 +829,7 @@ class Session:
                      int(now - last_active))
             self.last_question = ""
             self.last_titles = []
+            self.last_topic = ""
             self.last_led_with = ""
             self.last_suggestion = None
         self.last_active = now
@@ -1015,7 +1019,14 @@ class Session:
                 if title:
                     previous = f"What has Willow published in \"{title}\"?"
                     offered = [title]
-            if previous:
+            # After a topic list, code rebuilds the topic: "and in Mombasa?"
+            # after "cancer in nairobi" is "cancer in Mombasa", and gets the
+            # same kind of list (2026-10-23).
+            rebuilt = followup.rebuild_topic(question, self.last_topic)
+            if rebuilt:
+                log.info("topic follow-up rebuilt in code: %r -> %r", question, rebuilt)
+                question = asked = rebuilt
+            elif previous:
                 resolved = followup.resolve(question, previous, offered)
                 if resolved:
                     question = resolved
@@ -1101,6 +1112,7 @@ class Session:
         # (2026-10-13). A generated answer refines last_titles below, putting
         # first the piece it actually led with.
         self.last_question = question
+        self.last_topic = ""            # set again below if this turn lists a topic
         self.last_titles = [results.titles().get(u, "")
                             for u in results.ordered_urls()][:4]
         # And the results, for the next suggestion: a withheld answer returns
@@ -1226,6 +1238,7 @@ class Session:
                     shown = ", ".join(sorted(set(results.corrected_terms.values())))
                     text = f"Showing results for {shown}.\n\n{text}"
                 self.last_titles = [t for t in listing.titles().values()][:4]
+                self.last_topic = asked
                 return Answer(text=text, kind="topic", intent=screening.intent.value,
                               citations=listing.urls(), citation_titles=listing.titles(),
                               groups=listing.groups, page_indexed=page_indexed)

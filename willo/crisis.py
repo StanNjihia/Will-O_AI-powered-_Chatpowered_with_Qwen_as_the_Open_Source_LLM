@@ -221,13 +221,30 @@ def _load_config(path: Path | None = None) -> dict:
         return yaml.safe_load(fh)
 
 
-def _approved_helplines(config: dict) -> list[dict]:
-    """Mental-health entries a human at Willow has signed off on.
+# A person in crisis needs a short list, not a directory. The first entries
+# in the file's order are shown, so the newsroom decides which by ordering.
+MAX_HELPLINES_SHOWN = 3
+
+
+def _approved_helplines(config: dict, group: str = "mental_health") -> list[dict]:
+    """Entries in one group a human at Willow has signed off on.
 
     Unapproved entries are invisible to this function by design. See the header
     of crisis_resources.yaml for why.
     """
-    return [h for h in (config.get("mental_health") or []) if h.get("newsroom_approved")]
+    return [h for h in (config.get(group) or []) if h.get("newsroom_approved")
+            ][:MAX_HELPLINES_SHOWN]
+
+
+def _helpline_lines(helplines: list[dict]) -> list[str]:
+    """One line per helpline. Hours always stated: an unqualified number
+    implies someone will answer, and at 2am that may not be true."""
+    out = []
+    for h in helplines:
+        hours = h.get("hours") or "Hours not confirmed"
+        cost = f" ({h['cost']})" if h.get("cost") else ""
+        out.append(f"- {h['name']}: {', '.join(h['numbers'])}{cost}. {hours}.")
+    return out
 
 
 def build_response(kind: CrisisKind, config: dict | None = None) -> CrisisResponse:
@@ -253,12 +270,7 @@ def build_response(kind: CrisisKind, config: dict | None = None) -> CrisisRespon
         if helplines:
             lines.append("")
             lines.append("People you can talk to:")
-            for h in helplines:
-                hours = h.get("hours") or "hours not confirmed"
-                cost = f" ({h['cost']})" if h.get("cost") else ""
-                lines.append(
-                    f"- {h['name']}: {', '.join(h['numbers'])}{cost}. {hours}."
-                )
+            lines += _helpline_lines(helplines)
         else:
             # Fail safe, and fail honest. Do not paper over a config gap with a
             # number nobody has checked.
@@ -273,6 +285,15 @@ def build_response(kind: CrisisKind, config: dict | None = None) -> CrisisRespon
             "If you can, tell someone near you what's going on. That alone "
             "changes things more than it sounds like it will."
         )
+
+    if kind is CrisisKind.ACTIVE_VIOLENCE:
+        # Gender-based and domestic violence lines, once approved. Nothing is
+        # added when none is: the emergency line above is the answer then.
+        helplines = _approved_helplines(config, "gender_based_violence")
+        if helplines:
+            lines.append("")
+            lines.append("When you are safe to talk, these lines help people facing violence:")
+            lines += _helpline_lines(helplines)
 
     return CrisisResponse(kind=kind, text="\n".join(lines))
 

@@ -298,6 +298,42 @@ def looks_like_followup(message: str) -> bool:
     return bool(pointing or short)
 
 
+# "and in Mombasa?", "what about malaria?", "also Kisumu": joined on to the
+# last question, with the new part after the joining words.
+_JOINED_TOPIC = re.compile(r"^\s*(?:and|or|also|plus|what about|how about)\s+"
+                           r"(?:in\s+|about\s+|for\s+|on\s+)?(?P<new>.+?)\s*[?.!]*\s*$", re.I)
+
+
+def rebuild_topic(question: str, last_topic: str) -> str | None:
+    """A joined-on follow-up to a bare topic, rebuilt by code, or None.
+
+    After "cancer in nairobi" the reader asked "and in Mombasa?". The model
+    resolver echoed it back and the code fallback tied it to the first
+    piece of the list, a breast-cancer article (2026-10-23). The previous
+    topic is right there, so code rebuilds it: a new PLACE takes the old
+    place's spot ("cancer in Mombasa"), a new SUBJECT keeps the old place
+    ("malaria in Nairobi"). Anything else is left to the resolver.
+    """
+    from willo import topics          # lazy: topics imports retrieve
+    m = _JOINED_TOPIC.match(question or "")
+    if not m or not last_topic:
+        return None
+    new = m.group("new").strip()
+    old = last_topic.strip().rstrip("?.!")
+    places = sorted(topics.PLACES - {"kenya"}, key=len, reverse=True)
+    old_place = next((re.search(rf"\b{re.escape(p)}\b", old, re.I) for p in places
+                      if re.search(rf"\b{re.escape(p)}\b", old, re.I)), None)
+    if " ".join(_words.tokens(new)) in topics.PLACES:
+        if old_place:
+            return old[:old_place.start()] + new + old[old_place.end():]
+        return f"{old} in {new}"
+    # Only one of Willow's own subjects replaces the subject. "and children?"
+    # narrows cholera rather than replacing it, so it is the resolver's.
+    if old_place and _names_a_tag(new):
+        return f"{new} in {old_place.group(0)}"
+    return None
+
+
 def wants_summary(message: str) -> bool:
     """Is the reader asking for the article to be summarised for them?"""
     return bool(_SUMMARY.search(message or ""))
