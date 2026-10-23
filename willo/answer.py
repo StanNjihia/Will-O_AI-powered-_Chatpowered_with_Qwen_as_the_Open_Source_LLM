@@ -25,16 +25,15 @@ import hashlib
 import logging
 import os
 import re
-import sqlite3
 import time
 import dataclasses
-from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 from willo import words as _words
+from willo import fallback, not_covered, summary
 from willo import (classifier, crisis, definitions, dodges, emoji, followup, grounding, llm, load,
                    recency,
                    answer_cache, overview, reasoning, retrieve, smalltalk, suggest,
@@ -432,37 +431,6 @@ def build_context(results: retrieve.Results) -> str:
     return "\n\n".join(blocks)
 
 
-
-# When the reader asks for a summary but nothing says WHICH piece -- no
-# article page, no previous turn -- the honest answer is to ask. The
-# alternative is what shipped for one afternoon: searching the archive for
-# "summarise article", landing on whatever ranked, and announcing that
-# Willow has not covered it. A question Will-O cannot answer should read as
-# a question, not as a coverage gap.
-def _headline_with(words: list[str]) -> str | None:
-    """The newest headline holding every one of these words (or their root)."""
-    roots = [_words.root(w) for w in words if w]
-    if not roots:
-        return None
-    clause = " AND ".join("lower(title) LIKE ?" for _ in roots)
-    with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
-        row = conn.execute(
-            f"SELECT title FROM documents WHERE {clause} AND url IS NOT NULL "
-            f"ORDER BY published DESC LIMIT 1", [f"%{r}%" for r in roots]).fetchone()
-    return row[0] if row else None
-
-
-SUMMARY_NO_REFERENT = ("Which piece do you mean? Name it, or ask me about a "
-                       "subject and I'll point you at the reporting.")
-# The words of a summary request itself; anything else the reader wrote is
-# the subject they want summarised.
-_SUMMARY_FRAMING = {
-    "summarise", "summarize", "summarised", "summarized", "summary", "summaries",
-    "sum", "gist", "highlights", "key", "points", "main", "tldr", "brief",
-    "briefly", "article", "articles", "piece", "story", "report", "post", "video",
-    "give", "tell", "short", "quick", "nipe", "muhtasari", "makala", "habari",
-    "please", "can", "could", "willow", "this", "that", "it",
-}
 
 # A request to explain a passage rather than to find reporting.
 _EXPLAIN = re.compile(
@@ -988,7 +956,7 @@ class Session:
             # A subject the reader names outranks both: "Summarise the
             # article on Ebola in Kenya" was asked "Which piece do you mean?"
             # on a first turn (2026-10-22).
-            named = [t for t in retrieve.content_terms(asked) if t not in _SUMMARY_FRAMING]
+            named = summary.named_subject(asked)
             target = ""
             if named:
                 question = f"What has Willow published about {' '.join(named)}?"
@@ -1008,7 +976,7 @@ class Session:
                 # the words "summarise the article" and report a coverage gap
                 # about whatever happened to rank.
                 log.info("summary request with no referent; asking which piece")
-                return Answer(text=SUMMARY_NO_REFERENT, kind="courtesy",
+                return Answer(text=summary.NO_REFERENT, kind="courtesy",
                               intent="summary_no_referent")
 
         # A headline Will-O has just shown, named by its opening words: "Tell
@@ -1158,7 +1126,7 @@ class Session:
         # model's memory. See willo/definitions.py.
         self._definition = None
         self._defining = False
-        # Read by _fallback(): a withheld summary still gets a dodge.
+        # Read by fallback.withheld(): a withheld summary still gets a dodge.
         self._summary = summary_request
         term = (definitions.term_of(asked)
                 if screening.intent == Intent.DEFINITION or verdict_intent is None
@@ -1237,28 +1205,17 @@ class Session:
                       and not dry_run
                       and screening.intent in (Intent.FIND_COVERAGE, Intent.OTHER)
                       and topics.is_bare_topic(asked))
-        # The same for a full question whose subject the archive never uses:
-        # "What has Willow reported about bitcoin?" went to the model, which
-        # wrote "Willow hasn't covered bitcoin" once per search hit, each with
-        # an unrelated "closest piece" (2026-10-23).
+        # Subjects Willow never reported on are answered by code: see
+        # willo/not_covered.py.
         if (not bare_topic and not results.covered and not summary_request
                 and not self._defining and not dry_run and asked == question
                 and screening.intent in (Intent.FIND_COVERAGE, Intent.OTHER)):
-            subjects = [t for t in retrieve.content_terms(asked) if t not in archive._FRAMING]
-            if subjects:
-                with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
-                    unused = not any(retrieve.term_frequencies(conn, subjects).values())
-                if unused:
-                    return Answer(text=(f"Willow hasn't reported on {archive._as_typed(asked, subjects)}. "
-                                        "Everything Willow publishes is at willowhealthmedia.org."),
-                                  kind="not_covered", intent=screening.intent.value,
-                                  coverage_reason=results.coverage_reason, page_indexed=page_indexed)
+            text = not_covered.unused_subject(asked)
+            if text:
+                return Answer(text=text, kind="not_covered", intent=screening.intent.value,
+                              coverage_reason=results.coverage_reason, page_indexed=page_indexed)
         if bare_topic and not results.covered:
-            # Nothing to list, and nothing for the model to add: asked to
-            # write "not covered", it invented a link to cite instead and the
-            # answer was withheld ("bitcoin", 2026-10-21).
-            return Answer(text=(f"Willow hasn't reported on {asked.strip().rstrip('.?!')}. "
-                                "Everything Willow publishes is at willowhealthmedia.org."),
+            return Answer(text=not_covered.bare_topic(asked),
                           kind="not_covered", intent=screening.intent.value,
                           coverage_reason=results.coverage_reason, page_indexed=page_indexed)
         if bare_topic:
@@ -1273,50 +1230,15 @@ class Session:
                               citations=listing.urls(), citation_titles=listing.titles(),
                               groups=listing.groups, page_indexed=page_indexed)
 
-        # A summary request: the newsroom's dodge, the piece's key finding in
-        # the model's own words (_summary_teaser, checked against that piece
-        # alone), the link, and related pieces beneath. Willow's own sentence,
-        # quoted, only when the teaser cannot pass the checks (2026-10-23).
+        # A summary request: the witty line, the piece's key finding in the
+        # model's own words, the link, related pieces beneath. See
+        # willo/summary.py.
         if summary_request and not dry_run and results.covered and results.hits:
-            # The piece the reader named leads: of the top five, the one
-            # whose headline holds most of their words. "Summarise the piece
-            # on Rwanda's healthcare" led with the Rwanda Ebola piece, with
-            # "Fixing Kenya's Healthcare: What Rwanda got right" fifth
-            # (2026-10-23).
-            named = [t for t in retrieve.content_terms(asked) if t not in _SUMMARY_FRAMING]
-            def _in_title(hit):
-                title = retrieve._fold(hit.title or "").lower()
-                return sum(1 for t in named if t in title or _words.root(t) in title)
-            best = max(results.hits[:5], key=_in_title)
-            if named and _in_title(best) < len(named):
-                # Not in the top five at all: look the headline up. Search
-                # ranked "Fixing Kenya's Healthcare: What Rwanda got right"
-                # fifth on one run and sixth on the next (2026-10-23).
-                titled = _headline_with(named)
-                if titled:
-                    found = retrieve.search(titled, limit=5)
-                    if found.covered and found.hits and _in_title(found.hits[0]) > _in_title(best):
-                        results, best = found, found.hits[0]
-            if named and _in_title(best) > _in_title(results.hits[0]):
-                results = dataclasses.replace(
-                    results, hits=[best] + [h for h in results.hits if h is not best])
-            # The newsroom's order (2026-10-23): the witty line, the key
-            # finding in the model's own words, the link to the piece, then
-            # other pieces on the same subject beneath.
-            teaser = self._summary_teaser(question, results)
-            if teaser:
-                draft, piece = teaser
-                related = [u for u in results.ordered_urls() if u != piece]
-                self.last_titles = [results.titles().get(piece, "")]
-                return Answer(text=dodges.wrap(draft, "", self.dodges_used), kind="generated",
-                              intent=screening.intent.value,
-                              citations=[piece] + related, citation_titles=results.titles())
-            body, sentence = findings.fallback_text(results, question)
-            if sentence and not self.ledger.would_exceed(body, results.sources()):
-                self.ledger.record(body, results.sources())
-                return Answer(text=dodges.wrap(body, "", self.dodges_used), kind="generated",
-                              intent=screening.intent.value,
-                              citations=results.ordered_urls(), citation_titles=results.titles())
+            done = summary.answer(self, question, asked, results)
+            if done:
+                text, citations, titles = done
+                return Answer(text=text, kind="generated", intent=screening.intent.value,
+                              citations=citations, citation_titles=titles)
 
         # Layer 2: generation.
         #
@@ -1605,7 +1527,7 @@ class Session:
             # does the retries. WILLO_RETRY_WITHHELD=1 restores them.
             log.warning("answer withheld, not retried: %s", check.violations)
             draft_pairs.save(asked, self.system_prompt, user_turn, text, check.violations, None)
-            return Answer(text=self._fallback(results), kind="withheld",
+            return Answer(text=fallback.withheld(self, results), kind="withheld",
                           intent=screening.intent.value,
                           violations=check.violations,
                           citations=results.ordered_urls(),
@@ -1620,7 +1542,7 @@ class Session:
             # 53 and 64 s and ended as links anyway.
             log.warning("answer withheld, not retried (readers queueing): %s",
                         check.violations)
-            return Answer(text=self._fallback(results), kind="withheld",
+            return Answer(text=fallback.withheld(self, results), kind="withheld",
                           intent=screening.intent.value,
                           violations=check.violations,
                           citations=results.ordered_urls(),
@@ -1661,82 +1583,18 @@ class Session:
                     # rather than trying again -- a third attempt on the same
                     # context tends to fail the same way.
                     return Answer(
-                        text=self._fallback(results),
+                        text=fallback.withheld(self, results),
                         kind="withheld", intent=screening.intent.value,
                         violations=recheck.violations, regenerated=True,
                         reasoned=True,
                         citations=results.ordered_urls(),
                         citation_titles=results.titles())
             else:
-                return Answer(text=self._fallback(results), kind="withheld",
+                return Answer(text=fallback.withheld(self, results), kind="withheld",
                               intent=screening.intent.value,
                               violations=check.violations, regenerated=True)
 
         return text, usage, regenerated, think, False
-
-    def _fallback(self, results: retrieve.Results) -> str:
-        """Fixed copy for when generation cannot be made to pass the checks.
-
-        Still follows the house pattern: it hands the reader something.
-        """
-        term = getattr(self, "_term", None)
-        if getattr(self, "_defining", False) and term:
-            # A definition the checks would not pass is one Willow does not
-            # give: the model reached past the passages for it. Say so, and
-            # list only pieces that USE the term -- the ones a reader can
-            # learn it from in context (2026-10-13: DALY, stockout).
-            using = definitions.pieces_using(term, results, results.corrected_terms)
-            if using:
-                lines = [f"Willow's reporting uses the term {term}, but I couldn't "
-                         "find where it explains what it means. These pieces use it:"]
-                for hit in using[:3]:
-                    lines.append(f"- {hit.title}\n  {hit.url}")
-                return "\n".join(lines)
-        if getattr(self, "_summary", False) and results.hits:
-            # The agreed format even when the model's finding was withheld:
-            # a dodge, the piece's key finding in Willow's own words, the push
-            # to read on, the link (the newsroom's ask, 2026-10-22).
-            body, sentence = findings.fallback_text(results, self.last_question)
-            if sentence and not self.ledger.would_exceed(body, results.sources()):
-                self.ledger.record(body, results.sources())
-                return dodges.wrap(body, "", self.dodges_used)
-            return dodges.without_finding(results.hits, self.dodges_used)
-        if not results.covered:
-            # Not covered, and the model's "not covered" did not pass (it
-            # tends to invent a tips-page link to point to). Say it plainly:
-            # "I can point you to the reporting" is wrong when there is none
-            # ("bitcoin", "excema", 2026-10-21/22).
-            lines = ["I couldn't find Willow reporting on that."]
-            if results.hits:
-                lines[0] += " The closest published piece is:"
-                lines.append(f"- {results.hits[0].title}\n  {results.hits[0].url}")
-            return "\n".join(lines)
-        # Willow's own key sentence, quoted, dated and linked: the finding the
-        # withheld answer was meant to give. A bare list of links here was the
-        # newsroom's "terrible" example ("How did Rwanda handle Ebola
-        # better?", 2026-10-22). Charged to the quote budget like any quote;
-        # past the budget, the links alone.
-        # last_question is the resolved question, so a summary request is
-        # matched against the headline it named.
-        text, sentence = findings.fallback_text(results, self.last_question)
-        if sentence and not self.ledger.would_exceed(text, results.sources()):
-            self.ledger.record(text, results.sources())
-            return text
-        # No quote on the reader's subject: say so, and list only pieces whose
-        # headline names it. Off-subject links dressed as an answer were the
-        # newsroom's "terrible" examples (2026-10-22, 2026-10-23).
-        subjects = [t for t in retrieve.content_terms(self.last_question)
-                    if t not in findings._NOT_SUBJECTS]
-        on_subject = [h for h in results.hits[:5]
-                      if any(t in (h.title or "").lower() or _words.root(t) in (h.title or "").lower()
-                             for t in subjects)]
-        if not on_subject:
-            return "I couldn't find a clear answer to that in Willow's reporting."
-        lines = ["I couldn't find a clear answer to that in Willow's reporting. "
-                 "These pieces come closest:"]
-        for hit in on_subject[:3]:
-            lines.append(f"- {hit.title}\n  {hit.url}")
-        return "\n".join(lines)
 
     def _screen(self, text: str, sources: dict, results: "retrieve.Results",
                 word_cap: int, question: str) -> CheckResult:
@@ -1793,56 +1651,6 @@ class Session:
                 "the piece its link points to, so a fact from a second "
                 "piece needs its own sentence and that piece's link."),
         )
-
-    def _summary_teaser(self, question: str, results: retrieve.Results
-                        ) -> tuple[str, str] | None:
-        """(finding and link, the piece's URL) for the summary dodge, or None.
-
-        The newsroom's ask (2026-10-23): the finding of THE ARTICLE, phrased
-        to make the reader want the rest, never a retelling and never the
-        article's own sentence. So the model is shown that one piece alone,
-        and the teaser is held to every output check against it: borrowed
-        wording, figures, claims the piece does not make. A teaser that
-        fails gets one rewrite if only its wording was wrong; otherwise the
-        caller quotes Willow's key sentence, the last resort.
-        """
-        top = next((h for h in results.hits[:3]
-                    if h.url and len(" ".join(h.passages)) > 200), None)
-        if top is None:
-            return None
-        one = dataclasses.replace(results, hits=[top])
-        user_turn = (
-            build_context(one) + "\n\n"
-            "The reader asked for a summary of the piece above. Do not summarise "
-            "it and do not retell it. Write ONE sentence, at most 35 words: the "
-            "single most striking thing this piece found, in your own words, "
-            "phrased so the reader wants to read the rest. Every fact in it must "
-            "come from the passage above, and nothing else: no figure, name, "
-            "place or claim the passage does not state. Do not copy any run of "
-            "the article's words. No link, no headline, no greeting.")
-        sources = one.sources()
-        for attempt in range(2):
-            text, _usage, error = self._generate(user_turn, think=False)
-            if error or not text.strip():
-                return None
-            # Code places the one link; one the model wrote in showed twice.
-            teaser = re.sub(r"https?://\S+", "", strip_markdown(text))
-            teaser = " ".join(teaser.split())
-            # House style, as for every answer: no em or en dashes.
-            teaser = re.sub(r"(\d)\s*[–—]\s*(\d)", r"\1 to \2", teaser)
-            teaser = re.sub(r"\s*[–—]\s*", ", ", teaser)
-            draft = f"{teaser}\n{top.url}"
-            check = self._screen(draft, sources, one, 45, question)
-            if check.ok:
-                log.info("summary teaser written in the model's words (attempt %d)", attempt + 1)
-                return draft, top.url
-            log.info("summary teaser held: %s", check.violations)
-            # One rewrite whatever the failure. Asked to intrigue, the model
-            # reaches for commentary the piece does not make ("missed",
-            # "despite"); told so, it usually drops it (2026-10-23).
-            user_turn += ("\n\n" + check.repair_instruction + " Keep it to one "
-                          "intriguing sentence in your own words, from this piece only.")
-        return None
 
     def _generate_or_tool(self, user_turn: str, think: bool = True
                           ) -> tuple[str, dict | None, str | None, dict | None]:
