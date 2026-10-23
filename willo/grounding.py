@@ -50,7 +50,8 @@ import re
 import sqlite3
 
 from willo import llm, retrieve
-from willo.output_checks import _CONTENT, _stem, unsupported_terms
+from willo import words as _words
+from willo.output_checks import _stem, unsupported_terms
 
 log = logging.getLogger(__name__)
 
@@ -211,7 +212,7 @@ def _load_doc_share() -> dict[str, float]:
             docs: dict[str, set] = {}
             for doc_id, text in conn.execute("SELECT doc_id, text FROM chunks"):
                 docs.setdefault(doc_id, set()).update(
-                    _stem(w) for w in _CONTENT.findall((text or "").lower()))
+                    _stem(w) for w in _words.content(text))
         finally:
             conn.close()
     except sqlite3.Error as exc:
@@ -424,11 +425,11 @@ def _closest_sentences(claim: str, article: str, k: int = CLOSEST_SENTENCES) -> 
     "registered"). Returned in article order, so the judge reads them as
     prose. Falls back to the article's opening if nothing overlaps.
     """
-    want = {_stem(w) for w in _CONTENT.findall(claim.lower())}
+    want = {_stem(w) for w in _words.content(claim)}
     sentences = [s.strip() for s in _SENTENCE_SPLIT.split(article or "") if len(s.strip()) > 20]
     if not sentences:
         return (article or "")[:MAX_SOURCE_CHARS]
-    scored = [(len(want & {_stem(w) for w in _CONTENT.findall(s.lower())}), i, s)
+    scored = [(len(want & {_stem(w) for w in _words.content(s)}), i, s)
               for i, s in enumerate(sentences)]
     best = sorted(scored, key=lambda t: (-t[0], t[1]))[:k]
     if best[0][0] == 0:
@@ -528,10 +529,10 @@ def _related_sentences(claim: str, article: str, min_shared: int = 2) -> list[st
     """Every article sentence sharing at least `min_shared` content words
     with any one sentence of the claim. Used only to excuse synonyms."""
     out = []
-    claims = [{_stem(w) for w in _CONTENT.findall(s.lower())}
+    claims = [{_stem(w) for w in _words.content(s)}
               for s in _SENTENCE_SPLIT.split(claim) if s.strip()]
     for s in _SENTENCE_SPLIT.split(article or ""):
-        stems = {_stem(w) for w in _CONTENT.findall(s.lower())}
+        stems = {_stem(w) for w in _words.content(s)}
         if any(len(c & stems) >= min_shared for c in claims):
             out.append(s)
     return out
@@ -567,19 +568,19 @@ def _excerpt(text: str, article: str, sources: dict[str, str],
 
     others = "\n".join(v for k, v in sources.items() if k != url)
     elsewhere = [w for w in suspects if _stem(w) in
-                 {_stem(x) for x in _CONTENT.findall(others.lower().replace("’", "'"))}]
+                 {_stem(x) for x in _words.content(others)}]
     if elsewhere:
         # The sentences that CONTAIN each such word, best-matched to the
         # claim first. Picking by overlap with the whole claim missed them:
         # the ECCIF sentence never reached the judge, and an accurate answer
         # naming the fund was withheld (2026-10-13).
         other_sentences = [s for s in _SENTENCE_SPLIT.split(others) if len(s.strip()) > 20]
-        want = {_stem(w) for w in _CONTENT.findall(text.lower())}
+        want = {_stem(w) for w in _words.content(text)}
         extra: list[str] = []
         for w in elsewhere:
             holding = [s for s in other_sentences
-                       if _stem(w) in {_stem(x) for x in _CONTENT.findall(s.lower())}]
-            holding.sort(key=lambda s: -len(want & {_stem(x) for x in _CONTENT.findall(s.lower())}))
+                       if _stem(w) in {_stem(x) for x in _words.content(s)}]
+            holding.sort(key=lambda s: -len(want & {_stem(x) for x in _words.content(s)}))
             extra.extend(s for s in holding[:2] if s not in extra)
         if extra:
             excerpt += ("\n\nALSO FROM WILLOW'S REPORTING (other pieces the "
@@ -690,7 +691,7 @@ def _misattributed(text: str, article: str) -> str | None:
              and n.lower() not in ("kenya", "kenyan", "kenyans") and _is_place(n)}
     if not names:
         return None
-    claim = [w for w in dict.fromkeys(_CONTENT.findall(text.lower()))
+    claim = [w for w in dict.fromkeys(_words.content(text))
              if w not in _ATTR_FRAMING and not any(w.startswith(n.lower()[:4]) for n in names)]
     if len(claim) < 5:
         return None
@@ -709,7 +710,7 @@ def _misattributed(text: str, article: str) -> str | None:
             # still talks about the same party when it opens with a pronoun.
             if i + 1 < len(sentences) and _PRONOUN_START.match(sentences[i + 1].strip()):
                 window.append(lowered[i + 1])
-        window_stems = {_stem(w) for w in _CONTENT.findall(" ".join(window))}
+        window_stems = {_stem(w) for w in _words.content(" ".join(window))}
         missing = [w for w in claim if _stem(w) not in window_stems]
         share = len(missing) / len(claim)
         if share > MISSING_SHARE and (worst is None or share > worst[0]):
@@ -742,7 +743,7 @@ def check(answer: str, sources: dict[str, str], question: str = "",
     """
     sources = _with_full_articles(answer, sources)
     supplied = (" ".join(sources.values()) + " " + question).lower()
-    known_stems = {_stem(w) for w in _CONTENT.findall(supplied)}
+    known_stems = {_stem(w) for w in _words.content(supplied)}
     problems: list[str] = []
 
     for text, url in _claims(answer):
@@ -856,7 +857,7 @@ def check(answer: str, sources: dict[str, str], question: str = "",
         # missing "symptoms alone cannot tell them apart" (2026-10-13).
         nearby = " ".join(_related_sentences(text, article))
         excerpt_stems = {_stem(w) for w in
-                         re.findall(r"[a-z][a-z']+", (excerpt + " " + nearby).lower())}
+                         _words.tokens(excerpt + " " + nearby)}
         suspects = [w for w in suspects if not (_paraphrased(w, excerpt_stems)
                                                 or _phrased(w, excerpt + " " + nearby))]
         if not suspects:

@@ -49,6 +49,7 @@ import contextvars
 
 from willo.multilingual import english_equivalents, expand
 from willo import normalise, spelling, vocabulary
+from willo import words as _words
 from willo.output_checks import without_titles
 
 log = logging.getLogger(__name__)
@@ -165,7 +166,6 @@ _STOPWORDS = {
 }
 
 # FTS5 operators and quotes in reader text are syntax errors, not searches.
-_WORD = re.compile(r"[\w'-]+", re.UNICODE)
 _FTS_RESERVED = {"and", "or", "not", "near"}
 
 
@@ -373,10 +373,7 @@ def sanitise(query: str) -> str:
     # the index's tokenizer splits it. Quoted whole, "CHP's" became the
     # phrase "chp s", which matches nothing: "How many CHP's are there in
     # Kenya?" lost its subject and searched for "many" (2026-10-23).
-    tokens = []
-    for t in _WORD.findall(query.lower()):
-        tokens += re.split(r"['’]", re.sub(r"['’]s$", "", t))
-    tokens = [t for t in tokens if len(t) > 1]
+    tokens = [t for t in _words.index_tokens(query) if len(t) > 1]
     tokens = [t for t in tokens if t not in _FTS_RESERVED]
     if not tokens:
         return ""
@@ -466,15 +463,11 @@ def content_terms(query: str) -> list[str]:
     """
     acronyms = {a.lower() for a in re.findall(r"\b[A-Z]{2}\b", query or "")}
     seen, out = set(), []
-    for token in _WORD.findall(query.lower()):
-        # A word in quote marks is the word: "'stockout'" was judged as a
-        # term of its own, which no article contains.
-        token = token.strip("'-")
-        # A possessive is the word: "men's health" is about men. Willow
-        # writes the curly apostrophe ("men’s"), readers the straight one,
-        # so "men's" matched nothing and the archive count answered "Willow
-        # hasn't published any pieces about men's health" (2026-10-22).
-        token = re.sub(r"['’]s$", "", token)
+    # _words.words(): quote marks off ("'stockout'" is stockout), the
+    # possessive dropped ("men's health" is about men; the count once
+    # answered "no pieces about men's health", 2026-10-22), either
+    # apostrophe read the same.
+    for token in _words.words(query):
         if ((len(token) > 2 or token in acronyms)
                 and token not in _STOPWORDS and token not in seen):
             seen.add(token)
@@ -508,8 +501,7 @@ def _fold(text: str) -> str:
     Mirrors the FTS index's `remove_diacritics 2`. Readers do not type
     diacritics and a Kenyan health corpus is full of them.
     """
-    return "".join(c for c in unicodedata.normalize("NFD", text or "")
-                   if not unicodedata.combining(c))
+    return _words.fold(text)
 
 
 def term_frequencies(conn: sqlite3.Connection, terms: list[str]) -> dict[str, int]:
@@ -682,15 +674,8 @@ def assess_subject_thin(judged: list[str], top: "Hit | None",
     return present / len(judged) <= MIN_TERM_COVERAGE
 
 
-def _root(word: str) -> str:
-    """The word without a common ending, so another form of it counts:
-    "How is malaria PREVENTED in Kenya?" against a piece on malaria
-    PREVENTION was marked thin and answered "Willow hasn't covered malaria
-    prevention specifically" (2026-10-22)."""
-    for suffix in ("ation", "ions", "ion", "ing", "ed", "es", "s"):
-        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
-            return word[: -len(suffix)]
-    return word
+# The root rule lives in words.py; the name stays for its callers.
+_root = _words.root
 
 
 def _drop_translated_sources(expanded: str, translated: dict[str, list[str]]) -> str:

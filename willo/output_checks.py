@@ -27,6 +27,7 @@ import re
 from dataclasses import dataclass, field
 
 from willo import spelling
+from willo import words as _words
 
 # A run of this many consecutive source words in an answer counts as
 # reproduction rather than quotation. Eight is short enough to catch a copied
@@ -108,7 +109,6 @@ MAX_TURNS_PER_ARTICLE = 6
 #
 # Both sides of every comparison use this function, so widening it keeps
 # answers and sources tokenised the same way.
-_WORD = re.compile(r"[\w']+", re.UNICODE)
 _URL = re.compile(r"https?://[^\s)>\]\"']+")
 
 
@@ -132,14 +132,14 @@ def without_links(text: str) -> str:
     return _URL_IN_TEXT.sub(" ", text or "")
 
 
-def _words(text: str) -> list[str]:
+def _plain_words(text: str) -> list[str]:
     """Lowercased word tokens, punctuation discarded.
 
     Normalising this hard is deliberate: it means changing "Kenya's" to
     "Kenyas", or reflowing punctuation, does not let a near-verbatim copy slip
     past the run detector.
     """
-    return _WORD.findall(text.lower())
+    return _words.index_tokens(text)
 
 
 # Matches a whole URL, so the checks below can take it out before counting.
@@ -237,7 +237,7 @@ def screen_copy(draft: str, must_contain: tuple[str, ...] = (),
             problems.append(f"names an unapproved number: {candidate.strip()!r}")
             break
 
-    count = len(_words(draft))
+    count = len(_plain_words(draft))
     if count > max_words:
         problems.append(f"{count} words (limit {max_words})")
 
@@ -301,7 +301,7 @@ def without_titles(body: str, titles) -> str:
     to be missed -- a missed title here means a spurious withheld answer.
     """
     for title in titles:
-        words = _WORD.findall(title.lower())
+        words = _words.index_tokens(title)
         # Below the run threshold a title cannot trip the check on its own, so
         # there is nothing to exempt -- and short patterns risk matching prose.
         if len(words) < MAX_VERBATIM_RUN:
@@ -413,7 +413,6 @@ underlined underscores underscored
 # hospitals" passed against an article that says no such thing, and "urge" in
 # a headline never counted as present (2026-10-13). The common short words
 # this lets in are excused by _SHORT_COMMON.
-_CONTENT = re.compile(r"[a-z][a-z'-]{3,}")
 
 _KNOWN = re.compile(r"[a-z][a-z'-]{2,}")
 
@@ -427,28 +426,8 @@ since used line
 """.split())
 
 
-def _stem(word: str) -> str:
-    """Crude suffix stripping, so "investments" meets "investment" and
-    "rising" meets "rise". Deliberately rough: this only nominates suspects,
-    and a suspect costs one adjudication call, not a refusal."""
-    word = word.lower().strip("'-")
-    # A possessive is the name: "Kariuki's" meets "Kariuki".
-    if word.endswith("'s") and len(word) > 4:
-        word = word[:-2]
-    # "er" included so "leader" meets "lead": an answer calling a CEO the
-    # institution's leader, where the article says she was the first woman
-    # "to lead" it, was flagged as unsupported.
-    for suffix in ("ations", "ation", "ments", "ment", "ings", "ing", "ies",
-                   "ied", "ers", "est", "ed", "er", "es", "ly", "s"):
-        # At least a three-letter stem left: "urging" -> "urg" meets "urge".
-        if len(word) - len(suffix) >= 3 and word.endswith(suffix):
-            return word[: -len(suffix)]
-    # A silent final "e", so "urge" meets "urging" and "rise" meets "rising".
-    # Without it an answer saying doctors were "urging" diagnosis, about an
-    # article whose headline says doctors "urge" it, was flagged (2026-10-13).
-    if len(word) >= 4 and word.endswith("e"):
-        return word[:-1]
-    return word
+# The stemmer lives in words.py; the name stays for the checks that import it.
+_stem = _words.stem
 
 
 def unsupported_terms(answer: str, sources: dict[str, str], question: str = "") -> list[str]:
@@ -470,7 +449,7 @@ def unsupported_terms(answer: str, sources: dict[str, str], question: str = "") 
     # suspect itself (2026-10-13).
     known = {_stem(w) for w in _KNOWN.findall(supplied.lower())}
     seen, out = set(), []
-    for word in _CONTENT.findall(without_links(answer).replace("’", "'").lower()):
+    for word in _words.content(without_links(answer)):
         stem = _stem(word)
         if (word in _FRAMING or word in _SHORT_COMMON
                 or stem in known or stem in seen):
@@ -555,8 +534,8 @@ def longest_verbatim_run(answer: str, source: str) -> tuple[int, str]:
     the threshold, so testing successively longer n-grams and stopping early is
     both simpler and faster on 900k words of corpus.
     """
-    answer_words = _words(answer)
-    source_words = _words(source)
+    answer_words = _plain_words(answer)
+    source_words = _plain_words(source)
     if len(answer_words) < MAX_VERBATIM_RUN or len(source_words) < MAX_VERBATIM_RUN:
         return 0, ""
 
@@ -590,7 +569,7 @@ def check_length(answer: str, max_words: int = MAX_ANSWER_WORDS) -> list[str]:
     words naming more articles rather than saying more about any one of them.
     See MAX_OVERVIEW_WORDS.
     """
-    count = len(_words(without_links(answer)))
+    count = len(_plain_words(without_links(answer)))
     if count > max_words:
         return [f"answer is {count} words (limit {max_words}) -- long "
                 f"enough to substitute for the article rather than point to it"]
@@ -618,11 +597,11 @@ def without_reader_quote(answer: str, question: str) -> str:
     beyond what they quoted is still checked.
     """
     n = MAX_VERBATIM_RUN + 1
-    q = _words(question or "")
+    q = _plain_words(question or "")
     if len(q) < n:
         return answer
     grams = {tuple(q[i:i + n]) for i in range(len(q) - n + 1)}
-    a = _words(answer)
+    a = _plain_words(answer)
     masked = [False] * len(a)
     for i in range(len(a) - n + 1):
         if tuple(a[i:i + n]) in grams:
@@ -762,8 +741,8 @@ class QuoteLedger:
         "in" would burn the budget on any answer of reasonable length, and the
         ledger would fire on turn three of a perfectly ordinary conversation.
         """
-        answer_words = set(_words(answer))
-        body_words = set(_words(body))
+        answer_words = set(_plain_words(answer))
+        body_words = set(_plain_words(body))
         shared = answer_words & body_words
         return {w for w in shared if len(w) > 3}
 

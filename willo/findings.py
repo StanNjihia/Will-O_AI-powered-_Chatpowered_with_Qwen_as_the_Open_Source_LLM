@@ -26,6 +26,7 @@ import re
 import sqlite3
 from contextlib import closing
 
+from willo import words as _words
 from willo import retrieve
 
 MIN_WORDS, MAX_WORDS = 10, 45
@@ -139,7 +140,7 @@ def fallback_text(results, question: str, lead: str = "") -> tuple[str, str | No
         if not subjects:
             return True
         seen = f"{sentence} {hit.title or ''}".lower()
-        return any(t in seen or retrieve._root(t) in seen for t in subjects)
+        return any(t in seen or _words.root(t) in seen for t in subjects)
 
     top, sentence = linked[0], None
     for hit in linked[:3]:

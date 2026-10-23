@@ -43,6 +43,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from willo import words as _words
 import sqlite3
 
 log = logging.getLogger(__name__)
@@ -67,7 +68,6 @@ MAX_VERIFIED_DISTANCE = 3
 # short real subjects like "mpox", "gbv" and "sha".
 VOCAB_MIN_LENGTH = 3
 
-_TOKEN = re.compile(r"[a-z]+(?:'[a-z]+)?")
 _vocab_cache: dict[str, dict[str, int]] = {}
 
 _VOWELS = frozenset("aeiou")
@@ -110,7 +110,7 @@ def vocabulary(conn: sqlite3.Connection, db_key: str = "") -> dict[str, int]:
     vocab: dict[str, int] = {}
     try:
         for (text,) in conn.execute("SELECT text FROM chunks"):
-            for token in _TOKEN.findall((text or "").lower()):
+            for token in _words.tokens(text):
                 if len(token) >= VOCAB_MIN_LENGTH:
                     vocab[token] = vocab.get(token, 0) + 1
     except sqlite3.OperationalError as exc:

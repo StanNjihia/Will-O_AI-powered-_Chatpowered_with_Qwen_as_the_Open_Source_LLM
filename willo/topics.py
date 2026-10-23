@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from willo import multilingual, retrieve
+from willo import words as _words
 
 MAX_WORDS = 7          # longer than this is a sentence, not a topic
 LATEST = 3
@@ -55,7 +56,7 @@ _DOC_TYPES = {"posts", "photo_essay", "dashboard"}
 
 def is_bare_topic(text: str) -> bool:
     """A subject on its own: 'Cholera in Nairobi', 'kifua kikuu Turkana'."""
-    words = re.findall(r"[\w'-]+", text or "")
+    words = _words.tokens(text)
     if not words or len(words) > MAX_WORDS:
         return False
     if _NOT_BARE.search(text):

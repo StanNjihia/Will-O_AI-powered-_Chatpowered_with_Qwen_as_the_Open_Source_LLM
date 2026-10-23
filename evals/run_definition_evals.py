@@ -18,7 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from willo import answer, answer_cache, classifier, retrieve  # noqa: E402
-from willo.output_checks import _CONTENT, _FRAMING, _SHORT_COMMON, _stem  # noqa: E402
+from willo import words  # noqa: E402
+from willo.output_checks import _FRAMING, _SHORT_COMMON, _stem  # noqa: E402
 
 answer_cache.get = lambda *a, **k: None     # measure generation, not the cache
 conn = sqlite3.connect(retrieve.DB_PATH)
@@ -70,11 +71,11 @@ for q in QUESTIONS:
     body = URL.sub(" ", text)
     known = set()
     for u in urls:
-        known |= {_stem(w) for w in re.findall(r"[a-z][a-z'-]{2,}", full_text(u).lower())}
+        known |= {_stem(w) for w in words.content(full_text(u), min_len=3)}
     # The reader's own words echoed back ("the term Kifua kikuu") are not
     # claims about the subject.
-    asked = set(_CONTENT.findall(q.lower()))
-    absent = sorted({w for w in _CONTENT.findall(body.lower())
+    asked = set(words.content(q))
+    absent = sorted({w for w in words.content(body)
                      if w not in _FRAMING and w not in _SHORT_COMMON and w not in asked
                      and _stem(w) not in known})
     kind = ("WITHHELD" if "rather than summarise" in text else

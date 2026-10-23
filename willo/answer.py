@@ -34,6 +34,7 @@ from pathlib import Path
 
 import yaml
 
+from willo import words as _words
 from willo import (classifier, crisis, definitions, dodges, emoji, followup, grounding, llm, load,
                    recency,
                    answer_cache, overview, reasoning, retrieve, smalltalk, suggest,
@@ -298,7 +299,6 @@ def _newest_piece() -> dict | None:
         return None
 
 
-_TITLE_WORD = re.compile(r"[a-z0-9]+")
 _TITLE_FILLER = {"the", "a", "an", "of", "in", "on", "and", "to", "for", "how", "why",
                  "what", "is", "are", "with", "s"}
 # "me" is left out on purpose: "tell me about..." is how readers ask.
@@ -317,7 +317,7 @@ def _headline_shown(question: str, titles: list[str]) -> str:
     # medical screen.
     if _ABOUT_SELF.search(question or ""):
         return ""
-    q = _TITLE_WORD.findall((question or "").lower().replace("’", "'").replace("&", " and "))
+    q = _words.index_tokens((question or "").replace("&", " and "))
     q_text = " " + " ".join(q) + " "
     best, best_len = "", 0
     for title in titles or []:
@@ -325,14 +325,14 @@ def _headline_shown(question: str, titles: list[str]) -> str:
             continue
         original = title           # returned as shown, ampersand and all
         title = title.replace("&", " and ")
-        lead = _TITLE_WORD.findall(title.split(":")[0].lower().replace("’", "'"))
+        lead = _words.index_tokens(title.split(":")[0])
         if lead and lead[0] == "the":
             lead = lead[1:]
         if len(lead) >= 2 and f" {' '.join(lead)} " in q_text:
             if len(lead) > best_len:
                 best, best_len = original, len(lead)
             continue
-        words = _TITLE_WORD.findall(title.lower().replace("’", "'"))
+        words = _words.index_tokens(title)
         for size in range(len(words), 2, -1):
             if size <= best_len:
                 break
@@ -441,7 +441,7 @@ def build_context(results: retrieve.Results) -> str:
 # a question, not as a coverage gap.
 def _headline_with(words: list[str]) -> str | None:
     """The newest headline holding every one of these words (or their root)."""
-    roots = [retrieve._root(w) for w in words if w]
+    roots = [_words.root(w) for w in words if w]
     if not roots:
         return None
     clause = " AND ".join("lower(title) LIKE ?" for _ in roots)
@@ -1022,7 +1022,7 @@ class Session:
             log.info("question names a headline just shown: %r", shown)
             # The reader's own words are re-screened below; the headline's
             # words in them are Willow's, not a symptom ("diagnosis").
-            shown_words = set(_TITLE_WORD.findall(shown.lower().replace("’", "'"))) - _TITLE_FILLER
+            shown_words = set(_words.index_tokens(shown)) - _TITLE_FILLER
             self._own_words_masked = re.sub(
                 r"[A-Za-z0-9'’]+",
                 lambda m: "" if m.group(0).lower().replace("’", "'") in shown_words else m.group(0),
@@ -1286,7 +1286,7 @@ class Session:
             named = [t for t in retrieve.content_terms(asked) if t not in _SUMMARY_FRAMING]
             def _in_title(hit):
                 title = retrieve._fold(hit.title or "").lower()
-                return sum(1 for t in named if t in title or retrieve._root(t) in title)
+                return sum(1 for t in named if t in title or _words.root(t) in title)
             best = max(results.hits[:5], key=_in_title)
             if named and _in_title(best) < len(named):
                 # Not in the top five at all: look the headline up. Search
@@ -1728,7 +1728,7 @@ class Session:
         subjects = [t for t in retrieve.content_terms(self.last_question)
                     if t not in findings._NOT_SUBJECTS]
         on_subject = [h for h in results.hits[:5]
-                      if any(t in (h.title or "").lower() or retrieve._root(t) in (h.title or "").lower()
+                      if any(t in (h.title or "").lower() or _words.root(t) in (h.title or "").lower()
                              for t in subjects)]
         if not on_subject:
             return "I couldn't find a clear answer to that in Willow's reporting."

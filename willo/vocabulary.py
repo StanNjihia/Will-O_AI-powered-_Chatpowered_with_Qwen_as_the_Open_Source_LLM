@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import re
+from willo import words as _words
 from pathlib import Path
 
 import yaml
@@ -50,7 +51,6 @@ MAX_ADDED = 8
 
 # Matches the tokenisation retrieval already uses, so a word that survives
 # here also survives sanitise().
-_WORD = re.compile(r"[\w']+", re.UNICODE)
 
 # Parsed once. The file is small and changes at editorial pace, not request
 # pace; a newsroom edit takes effect at the next server start, which is the
@@ -142,7 +142,7 @@ def matches(query: str) -> dict[str, str]:
     if not canon:
         return {}
     out: dict[str, str] = {}
-    for term in dict.fromkeys(t for t in _WORD.findall(query.lower()) if len(t) > 1):
+    for term in dict.fromkeys(t for t in _words.tokens(query) if len(t) > 1):
         target = canon.get(term)
         # A reader who already used the archive's own word needs no note.
         if target and target != term:
@@ -160,7 +160,7 @@ def alternatives(query: str) -> list[str]:
     if not index:
         return []
 
-    typed = [t for t in _WORD.findall(query.lower()) if len(t) > 1]
+    typed = [t for t in _words.tokens(query) if len(t) > 1]
     if not typed:
         return []
 

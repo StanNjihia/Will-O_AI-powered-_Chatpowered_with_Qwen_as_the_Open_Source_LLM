@@ -40,6 +40,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from willo import retrieve
+from willo import words as _words
 from willo.multilingual import GLOSSARY
 
 # The question forms. The term is captured; everything after it that is not
@@ -100,7 +101,7 @@ _STOP = {"the", "and", "for", "what", "with"}
 
 def key_words(term: str) -> list[str]:
     """The words that make the term what it is: "HPV vaccine" -> hpv, vaccine."""
-    return [w for w in re.findall(r"[a-z0-9][a-z0-9'-]+", (term or "").lower())
+    return [w for w in _words.tokens(term)
             if len(w) >= 2 and w not in _STOP]
 
 
@@ -129,7 +130,7 @@ def _expansion(acronym: str, sentence: str) -> str | None:
     m = re.search(r"\(\s*" + re.escape(acronym) + r"s?\s*\)", sentence, re.I)
     if not m:
         return None
-    before = re.findall(r"[\w'-]+", sentence[:m.start()])[-10:]
+    before = _words.tokens(sentence[:m.start()])[-10:]
     letters = re.sub(r"[^a-z]", "", acronym.lower())
     letters_no_s = letters[:-1] if letters.endswith("s") else letters
     for k in range(1, len(before) + 1):

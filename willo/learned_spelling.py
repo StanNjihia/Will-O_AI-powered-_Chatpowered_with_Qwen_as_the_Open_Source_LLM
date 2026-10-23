@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from willo import spelling
+from willo import words as _words
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +36,6 @@ ACCEPTED_VOTES = 2        # tapping "Did you mean ...?" counts double
 
 _lock = threading.Lock()
 _cache: tuple[float, dict] | None = None
-_WORD = re.compile(r"[a-z]+")
 
 
 def _load() -> dict[str, dict[str, int]]:
@@ -97,7 +97,7 @@ def observe(unknown: list[str], asked_at: float, question: str,
         from willo import retrieve            # here, not at the top: retrieve imports us
         with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
             vocab = spelling.vocabulary(conn, str(retrieve.DB_PATH))
-    words = {w for w in _WORD.findall((question or "").lower())
+    words = {w for w in _words.tokens(question)
              if vocab.get(w, 0) >= spelling.MIN_OCCURRENCES}
     for typed in unknown:
         for meant in words:

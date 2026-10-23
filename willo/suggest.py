@@ -44,6 +44,7 @@ import logging
 import re
 
 from willo import llm, load, retrieve
+from willo import words as _words
 from willo.output_checks import screen_copy
 from willo.policy import HARD_STOPS, SOFT_LIMITS, prescreen
 
@@ -400,7 +401,7 @@ def _about_the_same_thing(draft: str, target: str) -> bool:
     def words(text: str) -> set[str]:
         # Singular, so "15-year" meets the headline's "15 years".
         return {w[:-1] if len(w) > 4 and w.endswith("s") else w
-                for w in re.findall(r"[a-z]+", (text or "").lower())
+                for w in _words.tokens(text)
                 if len(w) > 3 and w not in _EMPTY_WORDS}
 
     target_words = words(target)

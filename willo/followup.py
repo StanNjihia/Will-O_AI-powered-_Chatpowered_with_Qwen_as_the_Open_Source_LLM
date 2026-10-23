@@ -43,6 +43,7 @@ import re
 from pathlib import Path
 
 from willo import llm
+from willo import words as _words
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +132,6 @@ do they recommend?" -- is about the article just discussed. Name it.
 
 Return the rewritten question only."""
 
-_WORD = re.compile(r"[a-z0-9']+")
 
 # Words too common to prove a rewrite stayed on topic.
 _WEAK = {"the", "a", "an", "of", "in", "on", "at", "to", "for", "and", "or",
@@ -141,7 +141,7 @@ _WEAK = {"the", "a", "an", "of", "in", "on", "at", "to", "for", "and", "or",
 
 
 def _content(text: str) -> set[str]:
-    return {w for w in _WORD.findall(text.lower())
+    return {w for w in _words.tokens(text)
             if len(w) > 2 and w not in _WEAK}
 
 
@@ -213,7 +213,7 @@ def _subject_tags(_stamp: float) -> frozenset[str]:
         with _ARTICLES.open(encoding="utf-8") as f:
             for line in f:
                 for tag in json.loads(line).get("tags") or []:
-                    t = " ".join(str(tag).lower().split())
+                    t = " ".join(_words.tokens(str(tag)))
                     counts[t] = counts.get(t, 0) + 1
     except (OSError, ValueError):
         return frozenset()
@@ -230,7 +230,7 @@ def _names_a_tag(text: str) -> bool:
     in Kenya", asked after two Rwanda questions, was read as a follow-up,
     anchored to the Rwanda Ebola piece and answered from it (2026-10-23).
     """
-    lowered = " " + " ".join(re.findall(r"[a-z0-9']+", text.lower().replace("’", "'"))) + " "
+    lowered = " " + " ".join(_words.tokens(text)) + " "
     return any(f" {tag} " in lowered for tag in _subject_tags(_tag_cache_key()))
 
 
@@ -248,8 +248,9 @@ def _names_a_subject(text: str) -> bool:
     from willo.output_checks import _stem
     # Lowercased first: _WORD is lowercase-only, and on the raw text "What"
     # came out as "hat" -- a rare word, so every question "had a subject".
-    words = _WORD.findall(text.lower())
-    for i, raw in enumerate(re.findall(r"[A-Za-z][\w'-]*", text)):
+    words = _words.tokens(text)
+    # Capitals matter here (a name or an acronym), so the case-keeping pattern.
+    for i, raw in enumerate(w for w in _words.WORD.findall(text) if w[0].isalpha()):
         named = raw.isupper() and len(raw) >= 2 or (i > 0 and raw[0].isupper())
         if named and raw.lower() not in grounding._ALWAYS_NAMED:
             return True
@@ -293,7 +294,7 @@ def looks_like_followup(message: str) -> bool:
     if topics.is_bare_topic(text) and not _JOINS_ON.match(text):
         return False
     pointing = _POINTS_BACK.search(_EXISTENTIAL.sub(" ", text))
-    short = len(_WORD.findall(text)) <= MAX_SUBJECTLESS_WORDS
+    short = len(_words.tokens(text)) <= MAX_SUBJECTLESS_WORDS
     return bool(pointing or short)
 
 

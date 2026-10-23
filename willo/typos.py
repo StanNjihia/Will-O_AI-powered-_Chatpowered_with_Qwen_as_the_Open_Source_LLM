@@ -30,6 +30,7 @@ import math
 import re
 
 from willo import spelling
+from willo import words as _words
 
 # Typos of everyday words. Silent, like a search engine. Only words that are
 # NOT themselves words, so nothing a reader meant is ever changed.
@@ -50,7 +51,7 @@ COMMON = {
     "willo": "willow", "wilow": "willow", "wiilow": "willow",
 }
 
-_WORD = re.compile(r"[A-Za-z']+")
+_WORD = _words.WORD
 
 
 def fix_common(text: str) -> str:
