@@ -486,6 +486,15 @@ somewhere the internet can reach, WordPress can call it on publish instead
 secret on the endpoint and a WordPress plugin or snippet -- a change to the
 live site, so it is the newsroom's call.
 
+## When a tester reports a bad answer
+
+1. Open `docs/walkthrough.ipynb`, paste the question (and any earlier
+   questions from the same conversation), and run it. It shows every step,
+   which one answered, and why a draft was passed or held.
+2. `docs/PIPELINE.md` says which file owns that step.
+3. Add the case to `evals/regressions.yaml` before fixing anything, then
+   fix, then run everything below, then commit with Git.
+
 ## After ANY change to the code
 
 ```bash
