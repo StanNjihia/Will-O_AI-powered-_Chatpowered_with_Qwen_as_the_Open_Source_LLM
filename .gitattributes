@@ -1,0 +1,15 @@
+# Line endings are stored one way (LF) whatever wrote the file, so a diff
+# shows what changed and not which editor last saved it. Without this, the
+# 2026-10-23 reorganisation showed answer.py as 3,756 changed lines for a
+# handful of real edits.
+* text=auto
+# Windows batch and PowerShell files must keep CRLF to run.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# Binary: never touched.
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.npy binary
+*.db binary
