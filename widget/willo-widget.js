@@ -252,6 +252,9 @@
   .willo-typing span:nth-child(2){animation-delay:.2s}
   .willo-typing span:nth-child(3){animation-delay:.4s}
   @keyframes willo-blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  /* What the answer is doing while the reader waits: searching, writing,
+     checking. Real stages from the server (/progress), not a timer. */
+  .willo-status{margin-left:8px;color:#5b7086;font-size:13px}
 
   .willo-form{flex:0 0 auto;border-top:1px solid rgba(11,34,55,.1);
     padding:10px;display:flex;gap:8px;background:#fff}
@@ -839,17 +842,49 @@
       wrap.appendChild(bar);
     }
 
+    // The status line under the dots. The answer still arrives whole and
+    // checked; these only say which stage it has reached, so a 10-second
+    // wait no longer looks frozen (2026-10-23).
+    var STAGES = {
+      searching: "Searching Willow's reporting…",
+      writing: "Writing the answer…",
+      checking: "Checking the answer against Willow's articles…"
+    };
+
     function typing() {
       var wrap = el("div", "willo-msg willo-bot");
       var body = el("div", "willo-body willo-typing");
       body.appendChild(el("span"));
       body.appendChild(el("span"));
       body.appendChild(el("span"));
+      var status = el("span", "willo-status", STAGES.searching);
+      // Read once, not on every change: a screen reader announcing each
+      // stage of every answer would be noise.
+      status.setAttribute("aria-hidden", "true");
+      body.appendChild(status);
       body.setAttribute("aria-label", "Will-O is looking that up");
       wrap.appendChild(body);
       ui.log.appendChild(wrap);
       scroll();
+      wrap.setStage = function (stage) {
+        if (STAGES[stage]) status.textContent = STAGES[stage];
+      };
       return wrap;
+    }
+
+    // Asks the server which stage this question has reached, until stopped.
+    // A failed poll is ignored: the status line is a courtesy, the answer
+    // is what matters.
+    function watchProgress(pending, progressId) {
+      var stopped = false;
+      var url = CONFIG.api.replace(/\/$/, "") + "/progress?id=" + progressId;
+      var timer = setInterval(function () {
+        fetch(url, { headers: apiHeaders() })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { if (!stopped && d && d.stage) pending.setStage(d.stage); })
+          .catch(function () {});
+      }, 700);
+      return function stop() { stopped = true; clearInterval(timer); };
     }
 
     /* -------------------------------------------------------------------
@@ -1075,6 +1110,8 @@
       // so a slow answer never leaves a stale prompt sitting in the box.
       showSuggestion(null);
       var pending = typing();
+      var progressId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      var stopProgress = watchProgress(pending, progressId);
 
       fetch(CONFIG.api.replace(/\/$/, "") + "/ask", {
         method: "POST",
@@ -1092,7 +1129,8 @@
           question: sent,
           session_id: sessionId,
           page_url: canonicalUrl(),
-          exact: exact
+          exact: exact,
+          progress_id: progressId
         })
       })
         .then(function (r) {
@@ -1101,6 +1139,7 @@
           });
         })
         .then(function (res) {
+          stopProgress();
           pending.remove();
           if (!res.ok) {
             // The server's own wording is used where it has one: it explains
@@ -1127,6 +1166,7 @@
           if (res.data.suggestion) fetchSuggestion(true);
         })
         .catch(function () {
+          stopProgress();
           pending.remove();
           addMessage(
             "I can't reach my systems right now. Willow's reporting is all at " +

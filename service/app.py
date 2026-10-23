@@ -422,6 +422,9 @@ class AskRequest(BaseModel):
     # "Search instead for ...": search the words exactly as typed, with no
     # spelling correction. Sent by the widget's link under a corrected answer.
     exact: bool = False
+    # A random id the widget makes per question, so it can ask /progress
+    # which stage the answer has reached. Optional; carries nothing else.
+    progress_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class AskResponse(BaseModel):
@@ -529,7 +532,7 @@ app = FastAPI(
 #
 # Paths a newsroom tester needs the passcode for. /health stays open so the
 # monitor and RUN-WILLO.cmd's readiness check need no secret.
-_TESTER_PATHS = ("/ask", "/suggestion", "/coverage", "/feedback")
+_TESTER_PATHS = ("/ask", "/suggestion", "/coverage", "/feedback", "/progress")
 
 
 @app.middleware("http")
@@ -876,6 +879,9 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
         if shed:
             result = session.quick(question, page_url=payload.page_url)
         else:
+            if payload.progress_id:
+                pid = payload.progress_id
+                session.on_stage = lambda stage: _set_progress(pid, stage)
             result = session.ask(question, page_url=payload.page_url, exact=payload.exact)
         elapsed_ms = int((time.perf_counter() - started) * 1000)
     except Exception:
@@ -900,6 +906,9 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
             session.answering = False
         if reserved:
             address_release(client_ip)
+        session.on_stage = None
+        if payload.progress_id:
+            _clear_progress(payload.progress_id)
 
     with _state_lock:
         _answers[result.kind] += 1
@@ -983,6 +992,41 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
         groups=result.groups,
         corrected=getattr(result, "corrected", {}) or {},
     )
+
+
+# ---------------------------------------------------------------------------
+# Progress, for the widget's status line
+# ---------------------------------------------------------------------------
+# The answer still arrives whole and checked; this only says which stage it
+# has reached, so a 10-second wait does not look frozen (2026-10-23). The
+# alternative, streaming the model's words, would show readers text before
+# the checks had judged it. Keyed by a random id the widget makes per
+# question; holds a stage name and a time, nothing about the reader.
+_progress: dict[str, tuple[str, float]] = {}
+_progress_lock = threading.Lock()
+PROGRESS_KEEP_SECONDS = 300
+
+
+def _set_progress(pid: str, stage: str) -> None:
+    now = time.time()
+    with _progress_lock:
+        for stale in [k for k, (_, t) in _progress.items() if now - t > PROGRESS_KEEP_SECONDS]:
+            _progress.pop(stale, None)
+        _progress[pid] = (stage, now)
+
+
+def _clear_progress(pid: str) -> None:
+    with _progress_lock:
+        _progress.pop(pid, None)
+
+
+@app.get("/progress")
+def progress(id: str = "") -> dict:
+    """The stage one question has reached: searching, writing, checking, or
+    empty when it has not started or has finished."""
+    with _progress_lock:
+        stage = _progress.get(id[:40], ("", 0.0))[0]
+    return {"stage": stage}
 
 
 # ---------------------------------------------------------------------------

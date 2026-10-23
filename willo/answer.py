@@ -662,6 +662,10 @@ class Session:
         # The last bare topic answered with a list ("cancer in nairobi"), so
         # "and in Mombasa?" can be rebuilt from it. See followup.rebuild_topic.
         self.last_topic: str = ""
+        # Told each stage as a question moves through: searching, writing,
+        # checking. The service passes it on to the widget's status line
+        # (service/app.py /progress). Never changes what is answered.
+        self.on_stage = None
         # This turn's retrieval, kept only long enough to build the follow-up
         # suggestion from the hits the answer did not lead with.
         self.last_results: "retrieve.Results | None" = None
@@ -1083,6 +1087,7 @@ class Session:
         # Layer 1: retrieval. Skipped entirely where a refusal forbids it.
         results = None
         if not (screening.redirect and not screening.redirect.allow_retrieval):
+            self._stage("searching")
             results = retrieve.search(question, limit=5)
 
         # The policy module's sets decide what refuses, and nothing else does.
@@ -1622,6 +1627,7 @@ class Session:
         # from the verbatim check the way a passage the reader pasted is.
         # One sentence, at most MAX_DEFINITION_WORDS, and still charged to the
         # session's quote budget when the answer is sent.
+        self._stage("checking")
         defined = getattr(self, "_definition", None)
         permitted = question + ("\n" + defined.sentence if defined else "")
         # Headlines may be quoted -- "in 'The Price of Protection'" -- and
@@ -1665,11 +1671,21 @@ class Session:
                 "piece needs its own sentence and that piece's link."),
         )
 
+    def _stage(self, name: str) -> None:
+        """Report a stage to whoever is listening; a listener's failure never
+        reaches the answer."""
+        if self.on_stage:
+            try:
+                self.on_stage(name)
+            except Exception:      # noqa: BLE001 -- a status line must not break an answer
+                pass
+
     def _generate_or_tool(self, user_turn: str, think: bool = True
                           ) -> tuple[str, dict | None, str | None, dict | None]:
         """One model call with the archive tools offered. Returns (text,
         usage, error, tool_call); tool_call is set when the model chose a
         tool, and text is then empty."""
+        self._stage("writing")
         if not TOOLS_ON:
             text, usage, error = self._generate(user_turn, think=think)
             return text, usage, error, None
@@ -1687,6 +1703,7 @@ class Session:
         This method exists to keep the answer loop's signature stable across
         that choice, and to keep the tuple shape the callers already expect.
         """
+        self._stage("writing")
         # The caller decides, per answer: see willo/reasoning.py.
         reply = llm.generate(
             system=self.system_prompt,
