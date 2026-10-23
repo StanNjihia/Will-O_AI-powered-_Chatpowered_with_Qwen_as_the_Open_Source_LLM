@@ -728,6 +728,7 @@ class Session:
         self._unrecognised = ((results.unrecognised, time.time())
                               if results is not None and results.unrecognised else None)
         answer.corrected = dict(results.corrected_terms) if results is not None else {}
+        self._remember_shown(answer)
 
         # Never after a crisis reply. Someone who has just said they want to
         # die is not a reader to be moved along to the next article, and an
@@ -784,6 +785,33 @@ class Session:
             # would cost the reader an answer they had already earned.
             log.warning("suggestion unavailable: %s", exc)
         return answer
+
+    def _remember_shown(self, answer: Answer) -> None:
+        """What the reader was just shown becomes "the article".
+
+        Recorded here, once, for every kind of answer, because the branches
+        each kept their own memory and some kept none: a medical refusal
+        ended "here's the latest article: Hands of purpose...", and "What's
+        the article about?" then summarised the El Nino piece from three
+        turns earlier (2026-10-23). The links in the answer's own text come
+        first (that is what the reader read), then its citations.
+        """
+        if answer.kind == "crisis":
+            return
+        urls: list[str] = []
+        for url in _LINK.findall(answer.text or "") + list(answer.citations or []):
+            url = url.rstrip(".,;)")
+            if _is_willow_page(url) and url not in urls:
+                urls.append(url)
+            elif "youtube.com" in url and url in (answer.citation_titles or {}) and url not in urls:
+                urls.append(url)
+        titles = []
+        for url in urls[:4]:
+            title = (answer.citation_titles or {}).get(url) or retrieve.title_for(url)
+            if title and title not in titles:
+                titles.append(title)
+        if titles:
+            self.last_titles = titles
 
     def _did_you_mean(self, question: str, results) -> dict | None:
         """The suggestion for a reading only one judge backed, or None."""
@@ -1532,7 +1560,7 @@ class Session:
         # strategies, held for a 17-word run of the article's list, and the
         # reader got a quoted sentence that named none of them.
         rephrase_only = (not check.ok and bool(check.violations) and all(
-            v.startswith(("verbatim run of", "answer is ")) or re.match(r"\d+ words \(limit", v)
+            v.startswith(("verbatim run of", "answer is ", "writes in another script")) or re.match(r"\d+ words \(limit", v)
             for v in check.violations))
 
         if (not check.ok and not RETRY_WITHHELD and not load.shedding()

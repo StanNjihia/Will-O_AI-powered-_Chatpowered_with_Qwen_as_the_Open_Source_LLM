@@ -502,8 +502,14 @@ python evals/run_evals.py            # exits non-zero on regression
 python evals/run_retrieval_evals.py  # retrieval quality, A/B
 python evals/run_grounding_evals.py  # cost/eligibility/treatment claims (needs Ollama)
 python evals/run_definition_evals.py # "what is X?" answered in Willow's words (needs Ollama)
+python evals/run_unit_checks.py      # every word rule, across its table of shapes (seconds)
 python evals/run_regressions.py      # every reported answer we fixed, re-asked (needs Ollama)
 ```
+
+`run_unit_checks.py` is what stops a fix covering only the one sentence
+that was reported. A bug report is one example of a SHAPE (a possessive,
+a hyphen, another script, a follow-up phrasing); add the shape to the
+table there, with its neighbours, not just the sentence.
 
 `run_regressions.py` is what stops us fixing the same thing twice. Every
 answer the newsroom reports and we fix gets a case in

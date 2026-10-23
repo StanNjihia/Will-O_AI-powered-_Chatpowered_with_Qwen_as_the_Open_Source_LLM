@@ -84,7 +84,7 @@ def lead_with_named(asked: str, results: retrieve.Results) -> retrieve.Results:
 
     def in_title(hit) -> int:
         title = _words.fold(hit.title or "")
-        return sum(1 for t in named if t in title or _words.root(t) in title)
+        return sum(1 for t in named if _words.appears(t, title) or _words.root(t) in title)
 
     best = max(results.hits[:5], key=in_title)
     if in_title(best) < len(named):

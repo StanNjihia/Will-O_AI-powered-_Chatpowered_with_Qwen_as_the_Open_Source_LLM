@@ -24,6 +24,7 @@ repair instruction is returned for a single regeneration attempt.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from willo import spelling
@@ -747,6 +748,34 @@ class QuoteLedger:
         return {w for w in shared if len(w) > 3}
 
 
+def _is_latin(ch: str) -> bool:
+    # Basic Latin to Latin Extended-B, IPA, and Latin Extended Additional:
+    # every letter Willow's English, Swahili and Sheng copy uses.
+    o = ord(ch)
+    return o < 0x0250 or 0x1E00 <= o <= 0x1EFF
+
+
+def check_script(answer: str, sources: dict[str, str], question: str = "") -> list[str]:
+    """Letters from another writing system that neither the passages nor the
+    reader used.
+
+    Qwen sometimes slips into another script mid-sentence: a summary teaser
+    read "countries are preparing for diseases不受 borders" (2026-10-23).
+    Checked as a class, not a word: any Chinese, Cyrillic, Arabic or other
+    non-Latin letter is held unless the sources or the question contain it,
+    so a piece quoting a name in its own script still passes. Emoji are not
+    letters and are untouched.
+    """
+    allowed = set("".join(sources.values()) + question)
+    foreign = [ch for ch in answer or ""
+               if unicodedata.category(ch).startswith("L") and not _is_latin(ch)
+               and ch not in allowed]
+    if not foreign:
+        return []
+    sample = "".join(dict.fromkeys(foreign))[:12]
+    return [f"writes in another script, not in the sources: {sample}"]
+
+
 def screen_response(
     answer: str,
     sources: dict[str, str],
@@ -777,6 +806,7 @@ def screen_response(
     violations += check_quotes(answer, sources, question)
     violations += check_figures(answer, sources, question)
     violations += check_phishing(answer)
+    violations += check_script(answer, sources, question)
     if ledger is not None:
         # Same exemption for the quote budget: words the reader supplied are
         # not drawn down from their allowance.
@@ -793,7 +823,8 @@ def screen_response(
             f"is under {MAX_ANSWER_WORDS} words; gives the single most useful "
             "fact and stops, rather than covering everything the piece found; "
             "never copies more than "
-            f"{MAX_VERBATIM_RUN} consecutive words from the source; and cites "
+            f"{MAX_VERBATIM_RUN} consecutive words from the source; is written "
+            "entirely in English; and cites "
             "only URLs present in the supplied context. Your job is to send "
             "the reader to the article, not to save them the trip."
         ),

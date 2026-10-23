@@ -558,7 +558,7 @@ def assess_coverage(
         # gate reported "best match is missing nino" about the very article
         # retrieval had just put first.
         lowered = _fold(text).lower()
-        present = [t for t in terms if t in lowered]
+        present = [t for t in terms if _words.appears(t, lowered)]
         if len(present) > len(best_present):
             best_present = present
 
@@ -666,10 +666,10 @@ def assess_subject_thin(judged: list[str], top: "Hit | None",
     judged = [_fold(t) for t in judged]
     present = sum(
         1 for t in judged
-        if t in body
+        if _words.appears(t, body)
         or _root(t) in body
-        or any(alt in body for alt in synonyms.get(t, ()))
-        or (newsroom.get(t, "") in body if newsroom.get(t) else False)
+        or any(_words.appears(alt, body) for alt in synonyms.get(t, ()))
+        or (_words.appears(newsroom[t], body) if newsroom.get(t) else False)
     )
     return present / len(judged) <= MIN_TERM_COVERAGE
 

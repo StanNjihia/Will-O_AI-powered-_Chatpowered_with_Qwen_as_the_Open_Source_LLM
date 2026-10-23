@@ -64,6 +64,15 @@ def judge(case: dict, reply) -> list[str]:
         first = (reply.citations or [""])[0]
         if case["first_link"].lower() not in first.lower():
             problems.append(f"first link {first or 'none'}, expected one with {case['first_link']!r}")
+    if case.get("first_link_shown_before"):
+        # "The article" means one the previous answer actually showed.
+        prev = getattr(reply, "previous", None)
+        shown = set(re.findall(r"https?://\S+", getattr(prev, "text", "") or "")) | set(
+            getattr(prev, "citations", None) or [])
+        shown = {u.rstrip(".,;)") for u in shown}
+        first = (reply.citations or [""])[0]
+        if first not in shown:
+            problems.append(f"first link {first or 'none'} was not shown in the previous answer")
     # House style. Willow's headlines may carry dashes; nothing else may.
     own = text
     for title in (reply.citation_titles or {}).values():
@@ -75,9 +84,12 @@ def judge(case: dict, reply) -> list[str]:
 
 def run(case: dict):
     session = answer.Session()
+    previous = None
     for turn in _as_list(case.get("turns")):
-        session.ask(turn)
-    return session.ask(case["ask"])
+        previous = session.ask(turn)
+    reply = session.ask(case["ask"])
+    reply.previous = previous      # for first_link_shown_before
+    return reply
 
 
 def main() -> int:

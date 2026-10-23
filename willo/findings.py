@@ -140,7 +140,7 @@ def fallback_text(results, question: str, lead: str = "") -> tuple[str, str | No
         if not subjects:
             return True
         seen = f"{sentence} {hit.title or ''}".lower()
-        return any(t in seen or _words.root(t) in seen for t in subjects)
+        return any(_words.appears(t, seen) or _words.root(t) in seen for t in subjects)
 
     top, sentence = linked[0], None
     for hit in linked[:3]:

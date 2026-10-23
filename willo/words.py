@@ -13,6 +13,7 @@ different splitter. So the rules live here, once:
     content       long words, letters only: what the output checks compare
     index_tokens  exactly how the search index splits text (FTS5 unicode61):
                   any non-letter, non-digit is a break, "covid-19" -> covid, 19
+    appears       does a word occur in a text, hyphen and space alike
     stem          suffixes off, for comparing words: "investments" = "investment"
     root          gentler, for finding a word's other form inside a text
     WORD          the token pattern, for code that rewrites words in place
@@ -104,6 +105,26 @@ def stem(word: str) -> str:
     return word
 
 
+def _joined(text: str) -> str:
+    """Folded, with hyphens read as spaces: "El-Nino", "el nino" and "El
+    Niño" are the same three words to a reader."""
+    return " ".join(fold(text).replace("-", " ").split())
+
+
+def appears(term: str, text: str) -> bool:
+    """Does the term occur in the text, the way a reader would mean it?
+
+    Accents, case and apostrophes folded; a hyphen and a space the same.
+    Still a substring test, as every caller used before, so "vaccine"
+    finds "vaccines". The one place this is decided: on 2026-10-23 "Any
+    piece on el-nino?" was answered "not covered" while the El Nino piece
+    sat first in the results, because five separate checks each looked for
+    the literal "el-nino" in text that writes "El Niño".
+    """
+    needle = _joined(term)
+    return bool(needle) and needle in _joined(text)
+
+
 def content(text: str, min_len: int = 4) -> list[str]:
     """Words long enough to carry meaning, letters only: what the output
     checks compare between an answer and its sources. "COVID-19" gives
@@ -136,4 +157,4 @@ def root(word: str) -> str:
     return word
 
 
-__all__ = ["WORD", "content", "fold", "index_tokens", "root", "stem", "tokens", "words"]
+__all__ = ["WORD", "appears", "content", "fold", "index_tokens", "root", "stem", "tokens", "words"]

@@ -68,7 +68,7 @@ def withheld(session, results: retrieve.Results) -> str:
     subjects = [t for t in retrieve.content_terms(session.last_question)
                 if t not in findings._NOT_SUBJECTS]
     on_subject = [h for h in results.hits[:5]
-                  if any(t in (h.title or "").lower() or _words.root(t) in (h.title or "").lower()
+                  if any(_words.appears(t, h.title or "") or _words.root(t) in _words.fold(h.title or "")
                          for t in subjects)]
     if not on_subject:
         return "I couldn't find a clear answer to that in Willow's reporting."
