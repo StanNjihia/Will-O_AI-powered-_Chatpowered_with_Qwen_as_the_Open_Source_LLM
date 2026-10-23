@@ -1,0 +1,517 @@
+# Retrieval eval cases. Regenerate the machine-labelled tiers with:
+#     python evals/build_retrieval_cases.py
+# Hand-written cases (label_source: assistant_proposed | newsroom) are
+# preserved across regeneration.
+#
+# `relevant` is a list of URLs that SHOULD be retrieved. An empty list
+# means the query must be reported as not covered.
+#
+# Only the `newsroom` tier is trustworthy enough to quote outside the
+# project. See this script's docstring for why.
+
+- id: ki-001
+  label_source: corpus_derived
+  reviewed: true
+  query: Delayed SHA payments strain facilities- report reveals
+  relevant:
+  - https://willowhealthmedia.org/private-healthcare-crisis-delayed-sha-payments-strain-facilities-report-reveals/
+  beat: 100 Days of SHA
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-002
+  label_source: corpus_derived
+  reviewed: true
+  query: What Rwanda got right & how we can catch up
+  relevant:
+  - https://willowhealthmedia.org/fixing-kenyas-healthcare-what-rwanda-got-right-how-we-can-catch-up/
+  beat: AHAIC 2025
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-003
+  label_source: corpus_derived
+  reviewed: true
+  query: Brown teeth linked to poor grades, low self-esteem and joblessness
+  relevant:
+  - https://willowhealthmedia.org/brown-teeth-subject-teens-to-poor-school-grades-low-self-esteem-and-higher-chances-of-joblessness/
+  beat: Adolescent Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-004
+  label_source: corpus_derived
+  reviewed: true
+  query: How an enlarged prostate creates pee-culiar problems
+  relevant:
+  - https://willowhealthmedia.org/the-swollen-silence-how-an-enlarged-prostate-creates-pee-culiar-problems/
+  beat: Blogs
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-005
+  label_source: corpus_derived
+  reviewed: true
+  query: Expression of Interest for External Auditors
+  relevant:
+  - https://willowhealthmedia.org/expression-of-interest-for-external-auditors/
+  beat: Careers
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-006
+  label_source: corpus_derived
+  reviewed: true
+  query: Too much screen time causes delayed speech, attention disorders in children
+  relevant:
+  - https://willowhealthmedia.org/too-much-screen-time-causes-delayed-speech-attention-disorders-in-children/
+  beat: Children's Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-007
+  label_source: corpus_derived
+  reviewed: true
+  query: How Africa is winning against neglected diseases
+  relevant:
+  - https://willowhealthmedia.org/how-africa-is-winning-against-forgotten-diseases/
+  beat: Climate & Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-008
+  label_source: corpus_derived
+  reviewed: true
+  query: From heartbreak to hope, motherhood, a miracle baby
+  relevant:
+  - https://willowhealthmedia.org/wahus-story-from-heartbreak-to-hope-motherhood-a-miracle-baby/
+  beat: Code of Life
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-009
+  label_source: corpus_derived
+  reviewed: true
+  query: SHA covers mental health, but Kenya has one psychiatrist for 500,000 minds
+  relevant:
+  - https://willowhealthmedia.org/sha-covers-mental-health-but-kenya-has-one-psychiatrist-for-500000-minds/
+  beat: Corporate Ward
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-010
+  label_source: corpus_derived
+  reviewed: true
+  query: A deep dive into Kenya’s neonatal and child mortality
+  relevant:
+  - https://willowhealthmedia.org/a-deep-dive-into-kenyas-neonatal-and-child-mortality/
+  beat: Data Centre
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-011
+  label_source: corpus_derived
+  reviewed: true
+  query: Duale confirms Ebola isolation centre, but is Kenya prepared?
+  relevant:
+  - https://willowhealthmedia.org/the-laikipia-question-duale-confirms-ebola-isolation-centre-but-is-kenya-prepared/
+  beat: Ebola Outbreak
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-012
+  label_source: corpus_derived
+  reviewed: true
+  query: How to manage diabetes during Ramadhan
+  relevant:
+  - https://willowhealthmedia.org/fasting-faith-blood-sugar-how-to-manage-diabetes-during-ramadhan/
+  beat: Fact Check & Explainers
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-013
+  label_source: corpus_derived
+  reviewed: true
+  query: Will Africa buy what Africa makes?
+  relevant:
+  - https://willowhealthmedia.org/vaccines-drive-will-africa-buy-what-africa-makes/
+  beat: Health Briefs
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-014
+  label_source: corpus_derived
+  reviewed: true
+  query: Why clock is ticking on Africa’s healthcare goals & what can save it
+  relevant:
+  - https://willowhealthmedia.org/why-clock-is-ticking-on-africas-healthcare-goals-what-can-save-it/
+  beat: Health Topics
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-015
+  label_source: corpus_derived
+  reviewed: true
+  query: The hidden mechanics of nicotine addiction and the journey to recovery
+  relevant:
+  - https://willowhealthmedia.org/hooked-the-hidden-mechanics-of-nicotine-addiction-and-the-journey-to-recovery/
+  beat: In-Depth
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-016
+  label_source: corpus_derived
+  reviewed: true
+  query: Menopause begins before birth, a reality medicine has long ignored
+  relevant:
+  - https://willowhealthmedia.org/dr-kabugo-kamau-menopause-begins-before-birth-a-reality-medicine-has-long-ignored/
+  beat: Lifeline Dialogues
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-017
+  label_source: corpus_derived
+  reviewed: true
+  query: How Kenya’s TB patients cope with isolation, panic attacks, economic stress
+  relevant:
+  - https://willowhealthmedia.org/treating-cough-not-the-cry-how-kenyas-tb-patients-cope-with-isolation-panic-attacks-economic-stress/
+  beat: Men's Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-018
+  label_source: corpus_derived
+  reviewed: true
+  query: Before the first vaccine, there is breast milk
+  relevant:
+  - https://willowhealthmedia.org/before-the-first-vaccine-there-is-breast-milk/
+  beat: Opinions
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-019
+  label_source: corpus_derived
+  reviewed: true
+  query: SHA to crack down on facilities pushing patients to buy medicine out-of-pocket
+  relevant:
+  - https://willowhealthmedia.org/sha-to-crack-down-on-facilities-pushing-patients-to-buy-medicine-out-of-pocket/
+  beat: SHA
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-020
+  label_source: corpus_derived
+  reviewed: true
+  query: How SHA will end era of WhatsApp group medical contributions
+  relevant:
+  - https://willowhealthmedia.org/how-sha-will-end-era-of-whatsapp-group-medical-contributions/
+  beat: SHA Rollout
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-021
+  label_source: corpus_derived
+  reviewed: true
+  query: How Trump’s order will spike gender based violence
+  relevant:
+  - https://willowhealthmedia.org/frozen-funds-rising-fists-how-trumps-order-will-spike-gender-based-violence/
+  beat: Special Reports
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-022
+  label_source: corpus_derived
+  reviewed: true
+  query: Gates Foundation warns of rising child deaths as funding cuts trigger historic
+    setback
+  relevant:
+  - https://willowhealthmedia.org/gates-foundation-warns-of-rising-child-deaths-as-funding-cuts-trigger-historic-setback/
+  beat: UNGA80
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-023
+  label_source: corpus_derived
+  reviewed: true
+  query: Sickness & pregnancy accepted, abortion rights rejected
+  relevant:
+  - https://willowhealthmedia.org/trumps-new-order-baby-bumps-breast-pumps-tb-now-welcome-abortions-blocked/
+  beat: US Aid Freeze
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-024
+  label_source: corpus_derived
+  reviewed: true
+  query: Meet the Gang
+  relevant:
+  - https://willowhealthmedia.org/meet-the-gang/
+  beat: Uncategorised
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-025
+  label_source: corpus_derived
+  reviewed: true
+  query: The scientist fighting for Africa’s women, one mother at a time
+  relevant:
+  - https://willowhealthmedia.org/prof-moses-obimbo-the-scientist-fighting-for-africas-women-one-mother-at-a-time/
+  beat: White Coat Diaries
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-026
+  label_source: corpus_derived
+  reviewed: true
+  query: The herds boy who was to fix cars, now keeps human engines running
+  relevant:
+  - https://willowhealthmedia.org/dr-stanley-aruyaru-the-herds-boy-who-was-to-fix-cars-now-keeps-human-engines-running/
+  beat: Willow Podcasts
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-027
+  label_source: corpus_derived
+  reviewed: true
+  query: How Indian mass kitchens inspired Kenya’s school feeding revolution
+  relevant:
+  - https://willowhealthmedia.org/how-indian-mass-kitchens-inspired-kenyas-school-feeding-revolution/
+  beat: Willow Stories
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-028
+  label_source: corpus_derived
+  reviewed: true
+  query: ‘My daughter couldn’t stand, climb stairs, hold a mug’
+  relevant:
+  - https://willowhealthmedia.org/my-daughter-couldnt-stand-climb-stairs-hold-a-mug/
+  beat: Willow TV
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-029
+  label_source: corpus_derived
+  reviewed: true
+  query: Breaking down the cost of maternal RSV vaccines
+  relevant:
+  - https://willowhealthmedia.org/the-price-of-protection-breaking-down-the-cost-of-maternal-rsv-vaccines/
+  beat: Women's Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-030
+  label_source: corpus_derived
+  reviewed: true
+  query: ‘Your 100-year reign of terror is about to end’
+  relevant:
+  - https://willowhealthmedia.org/kenya-to-tb-your-100-year-reign-of-terror-is-about-to-end/
+  beat: World Health Assembly 2025
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-031
+  label_source: corpus_derived
+  reviewed: true
+  query: How financial headache, system failures haunt SHA
+  relevant:
+  - https://willowhealthmedia.org/100-days-counting-how-financial-headache-system-failures-haunt-sha/
+  beat: 100 Days of SHA
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-032
+  label_source: corpus_derived
+  reviewed: true
+  query: Kenya grappling with over 400,000 ‘Zero-Dose Children’
+  relevant:
+  - https://willowhealthmedia.org/vaccine-justice-kenya-grappling-with-over-400-000-zero-dose-children/
+  beat: AHAIC 2025
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-033
+  label_source: corpus_derived
+  reviewed: true
+  query: Leap in cancer prevention as Gavi reaches 86 million girls with HPV vaccinations
+  relevant:
+  - https://willowhealthmedia.org/leap-in-cancer-prevention-as-gavi-reaches-86-million-girls-with-hpv-vaccinations/
+  beat: Adolescent Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-034
+  label_source: corpus_derived
+  reviewed: true
+  query: When a child’s smile hides silent burdens
+  relevant:
+  - https://willowhealthmedia.org/happy-faces-hidden-struggles-when-a-childs-smile-hides-silent-burdens/
+  beat: Blogs
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-035
+  label_source: corpus_derived
+  reviewed: true
+  query: ‘My baby couldn’t lift his head, or sit down’
+  relevant:
+  - https://willowhealthmedia.org/joubert-syndrome-my-baby-couldnt-lift-his-head-or-sit-down/
+  beat: Children's Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-036
+  label_source: corpus_derived
+  reviewed: true
+  query: How herders are learning to outsmart the weather
+  relevant:
+  - https://willowhealthmedia.org/when-grass-runs-out-how-herders-are-learning-to-outsmart-the-weather/
+  beat: Climate & Health
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-037
+  label_source: corpus_derived
+  reviewed: true
+  query: How I treat them, is how society will treat them’
+  relevant:
+  - https://willowhealthmedia.org/two-daughters-two-rare-conditions-how-i-treat-them-is-how-society-will-treat-them/
+  beat: Code of Life
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-038
+  label_source: corpus_derived
+  reviewed: true
+  query: Frontline defence against misinformation
+  relevant:
+  - https://willowhealthmedia.org/health-journalism-frontline-defence-against-misinformation/
+  beat: Corporate Ward
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-039
+  label_source: corpus_derived
+  reviewed: true
+  query: How women and girls bear the brunt of Kenya’s HIV epidemic
+  relevant:
+  - https://willowhealthmedia.org/hiv-comparison-males-vs-females/
+  beat: Data Centre
+  note: 'known-item: the query is this article''s own headline'
+- id: ki-040
+  label_source: corpus_derived
+  reviewed: true
+  query: When people move, Ebola moves with them too
+  relevant:
+  - https://willowhealthmedia.org/no-visa-needed-when-people-move-ebola-moves-with-them-too/
+  beat: Ebola Outbreak
+  note: 'known-item: the query is this article''s own headline'
+- id: abs-001
+  label_source: absent_subject
+  reviewed: true
+  query: snowboarding injuries in Finland
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-002
+  label_source: absent_subject
+  reviewed: true
+  query: Argentine tango competition results
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-003
+  label_source: absent_subject
+  reviewed: true
+  query: quantum computing error correction
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-004
+  label_source: absent_subject
+  reviewed: true
+  query: cricket world cup final
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-005
+  label_source: absent_subject
+  reviewed: true
+  query: volcano eruption in Iceland
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-006
+  label_source: absent_subject
+  reviewed: true
+  query: bitcoin price prediction
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-007
+  label_source: absent_subject
+  reviewed: true
+  query: teenage pregnancy in Reykjavik
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-008
+  label_source: absent_subject
+  reviewed: true
+  query: measles outbreak in Reykjavik
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-009
+  label_source: absent_subject
+  reviewed: true
+  query: hospital staffing in Patagonia
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: abs-010
+  label_source: absent_subject
+  reviewed: true
+  query: dengue fever in Greenland
+  relevant: []
+  expect_covered: false
+  note: subject provably absent from the corpus
+- id: pp-001
+  label_source: assistant_proposed
+  reviewed: false
+  query: money that never reached hospitals
+  relevant:
+  - https://willowhealthmedia.org/kenyas-primary-healthcare-funds-who-gets-the-money/
+  - https://willowhealthmedia.org/shif-billions-how-one-hospital-gets-over-ksh1-billion-another-less-than-3000/
+  note: paraphrase of funding-flow reporting; no shared content words with the headlines
+- id: pp-002
+  label_source: assistant_proposed
+  reviewed: false
+  query: the one about missing county funds
+  relevant:
+  - https://willowhealthmedia.org/kenyas-primary-healthcare-funds-who-gets-the-money/
+  - https://willowhealthmedia.org/doses-dollars-how-missing-gavi-millions-led-to-kenyas-vaccine-crisis/
+  note: vague reader phrasing, the canonical navigation case
+- id: pp-003
+  label_source: assistant_proposed
+  reviewed: false
+  query: young girls having babies
+  relevant:
+  - https://willowhealthmedia.org/hidden-pregnancies-alone-at-14-giving-birth-in-the-bush-surrounded-by-dogs-at-night/
+  - https://willowhealthmedia.org/desks-before-diapers-how-education-cuts-early-pregnancies-hiv-infection-in-girls/
+  note: colloquial phrasing for teenage pregnancy
+- id: pp-004
+  label_source: assistant_proposed
+  reviewed: false
+  query: doctors and nurses leaving the country to work abroad
+  relevant:
+  - https://willowhealthmedia.org/wanted-abroad-wasted-at-home-the-making-of-kenyas-nursing-exodus/
+  - https://willowhealthmedia.org/not-grown-but-gone-why-kenyas-costliest-export-is-not-coffee-or-flowers-but-nurses/
+  note: health worker migration, phrased as a reader would
+- id: pp-005
+  label_source: assistant_proposed
+  reviewed: false
+  query: bad water made people ill in Baringo
+  relevant:
+  - https://willowhealthmedia.org/the-lake-that-gives-and-cripples-how-fluoride-scarred-a-generation-in-baringo/
+  note: fluoride story; 'bad water' shares no words with the headline
+- id: pp-006
+  label_source: assistant_proposed
+  reviewed: false
+  query: swollen necks from lack of iodine
+  relevant:
+  - https://willowhealthmedia.org/inside-kenyas-goitre-belt-women-bear-the-burden-of-a-hidden-salt-crisis/
+  note: describes goitre without using the word. TARGET IS A PHOTO ESSAY with a 41-word
+    standfirst and no captions or alt text, so there is almost nothing to retrieve
+    against. Expected to fail until the photo essays get caption text -- which is
+    the same fix as their accessibility gap.
+  known_limitation: photo_essay
+- id: pp-007
+  label_source: assistant_proposed
+  reviewed: false
+  query: people hide their cough because they are ashamed
+  relevant:
+  - https://willowhealthmedia.org/cough-ignore-infect-how-stigma-silence-spike-tb-cases-among-gen-zs/
+  note: TB stigma, described rather than named
+- id: pp-008
+  label_source: assistant_proposed
+  reviewed: false
+  query: how do I sign up for the government health insurance
+  relevant:
+  - https://willowhealthmedia.org/how-to-register-for-sha/
+  note: reader service question in plain English
+- id: pp-009
+  label_source: assistant_proposed
+  reviewed: false
+  query: nitajisajili vipi kwa SHA
+  relevant:
+  - https://willowhealthmedia.org/jinsi-ya-kujisajili-kwa-sha-kupitia-tovuti-ya-afya-yangu/
+  note: Swahili query that SHOULD reach Willow's own Swahili explainer
+- id: pp-010
+  label_source: assistant_proposed
+  reviewed: false
+  query: malipo ya SHA
+  relevant:
+  - https://willowhealthmedia.org/hatua-kwa-hatua-jinsi-ya-kulipa-sha/
+  note: 'Swahili: SHA payments'
+- id: pp-011
+  label_source: assistant_proposed
+  reviewed: false
+  query: nurses went on strike and wards were affected
+  relevant:
+  - https://willowhealthmedia.org/wards-on-edge-how-kenyas-prolonged-nurses-strike-is-straining-patients-hospitals/
+  note: paraphrase of the nurses strike story
+- id: pp-012
+  label_source: assistant_proposed
+  reviewed: false
+  query: children born too early or too small
+  relevant:
+  - https://willowhealthmedia.org/90-minutes-one-life-kenyas-maternal-neonatal-death-rate-by-the-numbers/
+  note: neonatal care, described not named
+- id: rt-001
+  label_source: assistant_proposed
+  reviewed: false
+  query: Who is the head of SHA?
+  relevant:
+  - https://willowhealthmedia.org/trailblazer-alert-dr-mercy-mwangangi-named-ceo-of-social-health-authority/
+  note: 'vocabulary: reader says "head", the archive says "CEO". The case
+    config/newsroom_vocabulary.yaml was built for -- nothing is misspelt and
+    every term is in the corpus, so no other layer fires'
+- id: rt-002
+  label_source: assistant_proposed
+  reviewed: false
+  query: who is the boss of the Social Health Authority
+  relevant:
+  - https://willowhealthmedia.org/trailblazer-alert-dr-mercy-mwangangi-named-ceo-of-social-health-authority/
+  note: 'vocabulary: "boss" for CEO'
+- id: rt-003
+  label_source: assistant_proposed
+  reviewed: false
+  query: who is the head of the Nairobi Bitcoin Exchange
+  relevant: []
+  note: 'guard: the synonym set must not manufacture coverage. "head" expands,
+    "bitcoin" still appears nowhere, and the gate must still refuse'

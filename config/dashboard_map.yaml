@@ -1,0 +1,261 @@
+# Dashboard -> published Data Centre post.
+#
+# VERIFIED AGAINST THE NEWSROOM'S OWN MAP (Downloads/Dashboards.docx),
+# applied 2026-10-09. Entries carrying `source:` came from that document and
+# are the newsroom's pairing, not a guess.
+#
+# It corrected EIGHT mappings the generated draft had wrong -- the SHA
+# registration dashboard was citing the adolescent ANC story, the nurse
+# migration dashboard an infectious-diseases scorecard -- and filled six that
+# had no url at all and so could never be surfaced.
+#
+# A dashboard with url: null is ingested but never surfaced. That is the right
+# state for one whose article nobody has confirmed: a wrong mapping makes
+# Will-O cite the wrong article under the newsroom's name, which is the exact
+# failure the citation guardrail exists to stop.
+#
+# To add one: put the published post in `url`. Nothing else is required; the
+# headline and date are read from the index at build time.
+
+12th May - GBV_Dashboard.html:
+  article_title: 'Behind closed doors: How Kenya’s gender-based violence is hiding
+    in plain sight'
+  dashboard_title: Gender-Based Violence in Kenya
+  published: '2026-06-09'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/behind-closed-doors-how-kenyas-gender-based-violence-is-hiding-in-plain-sight/
+16th June - Adolescent_ANC_Dashboard.html:
+  article_title: 'Adolescent antenatal care: Where Kenya’s youngest mothers are under
+    14 years'
+  dashboard_title: 'Kenya''s Youngest Mothers: Adolescent ANC Visits by County'
+  published: '2026-07-14'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/adolescent-antenatal-care-where-kenyas-youngest-mothers-are-under-14-years/
+19th May - KDHS_2022_Fertility_Dashboard.html:
+  article_title: 'Same country, different worlds: Kenya’s fertility divide in numbers'
+  dashboard_title: Fertility Across Kenya — KDHS 2022
+  published: '2026-05-19'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/same-country-different-worlds-kenyas-fertility-divide-in-numbers/
+23rd June - covid_excess_mortality.html:
+  article_title: 'The Pandemic’s True Toll: Covid-19 caused 22.1 million deaths, three
+    times what was reported'
+  dashboard_title: COVID-19's True Toll · Willow Health Media
+  published: '2026-06-23'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/the-pandemics-true-toll-covid-19-caused-22-1-million-deaths-three-times-what-was-reported/
+26th May Dashboard - Counties with the Most and Least SHA Registrations Per County.html:
+  article_title: Why some counties have high, others low SHA registration
+  dashboard_title: Where Kenya Registered for SHA
+  published: '2026-05-12'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/why-some-counties-have-high-others-low-sha-registration/
+30th June - infectious_disease_scoreboard.html:
+  article_title: 'Five battles, one crisis: What the infectious diseases scoreboard
+    tells us about the world’s health'
+  dashboard_title: The world's infectious-disease scoreboard · Willow Health Media
+  published: '2026-07-07'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/five-battles-one-crisis-what-the-infectious-diseases-scoreboard-tells-us-about-the-worlds-health/
+5th May - Teenage_Pregnancy_Kenya_Dashboard.html:
+  article_title: 'Teenage pregnancy in Kenya: Numbers tell half the story'
+  dashboard_title: Teenage Pregnancy in Kenya's 47 Counties
+  published: '2026-05-05'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/teenage-pregnancy-in-kenya-numbers-tell-half-the-story/
+9th June - nurse_migration_dashboard.html:
+  article_title: 'Wanted abroad, wasted at home: The making of Kenya’s nursing exodus'
+  dashboard_title: Global Trends in Nurse Migrations, Willow Health Media
+  published: '2026-05-26'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/wanted-abroad-wasted-at-home-the-making-of-kenyas-nursing-exodus/
+Ebola's_History_and_Timeline.html:
+  article_title: 'Ebola Timeline: This virus has made DRC home for 50 years'
+  dashboard_title: '17 Outbreaks: Ebola in the Democratic Republic of Congo, 1976-2026'
+  published: '2026-06-16'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/ebola-timeline-this-virus-has-made-drc-home-for-50-years/
+El Nino.html:
+  article_title: 'From the Pacific to Kenya: How El Niño could fuel floods and disease'
+  published: '2026-09-29'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/from-the-pacific-to-kenya-how-el-nino-could-fuel-floods-and-disease/
+Global_Cancer_Status_Dashboard.html:
+  article_title: 'Diagnosed late, treated last: Why cancer patients in Kenya face
+    poorer odds'
+  dashboard_title: Global Status Report on Cancer 2026
+  published: '2026-07-28'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/diagnosed-late-treated-last-why-cancer-patients-in-kenya-face-poorer-odds/
+Global_Mental_Disorders_Dashboard.html:
+  article_title: '‘Bad behaviours’: Why Kenya’s conduct disorder ranks sixth in the
+    world'
+  dashboard_title: Global Prevalence and Burden of Mental Disorders, 2017 to 2023
+  published: '2026-08-04'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/bad-behaviours-why-kenyas-conduct-disorder-ranks-sixth-in-the-world/
+Global_Road_Safety_2023_Dashboard.html:
+  article_title: '41 deaths a day: Inside Kenya’s road safety emergency'
+  dashboard_title: WHO Global Status Report on Road Safety 2023
+  published: '2026-09-08'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/41-deaths-a-day-inside-kenyas-road-safety-emergency/
+Global_Tobacco_Use_Dashboard.html:
+  article_title: Men smoke more, women quit faster, but policy missed the memo
+  dashboard_title: WHO Global Report on Tobacco Use 2000-2030
+  published: '2026-09-01'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/men-smoke-more-women-quit-faster-but-policy-missed-the-memo/
+Goalkeepers_2025_Burden_Dashboard.html:
+  article_title: 'The 2025 Goalkeepers Report: How funding cuts could reverse decades
+    of progress against malaria, measles'
+  dashboard_title: The 2025 Goalkeepers Death & Disease Scoreboard · Willow Health
+    Media
+  published: '2026-09-22'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/the-2025-goalkeepers-report-how-funding-cuts-could-reverse-decades-of-progress-against-malaria-measles/
+Goalkeepers_2025_Coverage_Dashboard.html:
+  article_title: 'Running fastest, but still behind: Africa’s uphill health race'
+  dashboard_title: The 2025 Goalkeepers Coverage & Behaviour Scoreboard · Willow Health
+    Media
+  published: '2026-09-15'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/running-fastest-but-still-behind-africas-uphill-health-race/
+HIV_Kenya_1990_2024_Dashboard.html:
+  _candidates:
+  - '[1] 25 Years On. Why war on malaria is losing momentum'
+  - '[1] Adolescent antenatal care: Where Kenya’s youngest mothers are unde'
+  - '[1] Ebola Timeline: This virus has made DRC home for 50 years'
+  confidence: weak -- verify or clear
+  dashboard_title: '35 Years of HIV in Kenya: The rate fell, the caseload didn''t'
+  needs_check: HIV dashboard was citing a malaria story
+  published: '2026-08-11'
+  url: null
+Health_Worker_Wellbeing_WBI7_Dashboard.html:
+  _candidates:
+  - '[1] Five battles, one crisis: What the infectious diseases scoreboard '
+  - '[1] Private Health Insurance in Kenya: Same ward, same procedure, diff'
+  - '[1] Half a century of care: How US funding shaped Kenya’s health syste'
+  confidence: weak -- verify or clear
+  dashboard_title: Health Worker Wellbeing in Ghana, Kenya & Nigeria
+  needs_check: health-worker wellbeing was citing an infectious-diseases scoreboard
+  published: '2026-07-07'
+  url: null
+Immunisation_Facilities_Dashboard.html:
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/mapping-the-jab-where-kenyas-vaccine-clinics-stand-county-by-county/
+Kenya_Healthcare_PHC_Dashboard.html:
+  article_title: 'Kenya’s Ksh12.6 Billion Primary Healthcare Funds: A country analysis'
+  dashboard_title: Kenya Healthcare Facilities & PHC Allocations
+  published: '2026-04-14'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/kenyas-ksh12-6-billion-primary-healthcare-funds-a-country-analysis/
+Kenya_Hospitals_Railways_Map.html:
+  _candidates:
+  - '[0] 41 deaths a day: Inside Kenya’s road safety emergency'
+  - '[0] Men smoke more, women quit faster, but policy missed the memo'
+  - '[0] Kenyans ageing faster, but mothers, children dying younger'
+  article_title: null
+  confidence: no candidate found
+  dashboard_title: Kenya_Hospitals_Railways_Map
+  published: null
+  url: null
+Maternal_Mortality_2000_2023_Dashboard.html:
+  _candidates:
+  - '[1] 90 minutes, one life: Kenya’s maternal, neonatal death rate by the'
+  - '[1] A deep dive into Kenya’s neonatal and child mortality'
+  - '[0] 41 deaths a day: Inside Kenya’s road safety emergency'
+  article_title: '90 minutes, one life: Kenya’s maternal, neonatal death rate by the
+    numbers'
+  confidence: weak -- verify or clear
+  dashboard_title: Trends in Maternal Mortality 2000 to 2023
+  published: '2026-04-01'
+  url: https://willowhealthmedia.org/90-minutes-one-life-kenyas-maternal-neonatal-death-rate-by-the-numbers/
+PSA2025_County_Health_Dashboard.html:
+  article_title: Kenyans ageing faster, but mothers, children dying younger
+  dashboard_title: 47 Counties, Unequal Odds — Kenya PSA 2025
+  published: '2026-08-25'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/kenyans-ageing-faster-but-mothers-children-dying-younger/
+SHIF_Payments_Dashboard.html:
+  article_title: 'SHIF billions: How one hospital gets over Ksh1 billion, another
+    less than 3,000'
+  dashboard_title: Healthcare Facilities & their SHIF Payments — Kenya
+  published: '2026-07-21'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/shif-billions-how-one-hospital-gets-over-ksh1-billion-another-less-than-3000/
+Site_Construction_Satellite_Timeline.html:
+  _candidates:
+  - '[1] Ebola Timeline: This virus has made DRC home for 50 years'
+  - '[0] 41 deaths a day: Inside Kenya’s road safety emergency'
+  - '[0] Men smoke more, women quit faster, but policy missed the memo'
+  article_title: 'Ebola Timeline: This virus has made DRC home for 50 years'
+  confidence: weak -- verify or clear
+  dashboard_title: 'Cleared Before the Date: a satellite timeline'
+  published: '2026-06-16'
+  url: https://willowhealthmedia.org/ebola-timeline-this-virus-has-made-drc-home-for-50-years/
+TB_Knowledge_Dashboard.html:
+  article_title: 'TB is not HIV: The costly confusion driving Kenyans away from care'
+  dashboard_title: 'TB : Knowledge, Myths & Misconceptions by County'
+  published: '2026-04-21'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/tb-is-not-hiv-the-costly-confusion-driving-kenyans-away-from-care/
+The_Drug_Resistance_Map_to_Malaria_dashboard.html:
+  article_title: Why malaria parasites are harder to treat, mosquitoes harder to kill
+  dashboard_title: The Drug-Resistance Map to Malaria · Willow Health Media
+  published: '2026-08-18'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/why-malaria-parasites-are-harder-to-treat-mosquitoes-harder-to-kill/
+US_Healthcare_Investments_in_Kenya.html:
+  _candidates:
+  - '[1] Kenya’s Ksh12.6 Billion Primary Healthcare Funds: A country analys'
+  - '[1] Kenya’s Primary Healthcare Funds: Who gets the money'
+  - '[0] 41 deaths a day: Inside Kenya’s road safety emergency'
+  article_title: 'Kenya’s Ksh12.6 Billion Primary Healthcare Funds: A country analysis'
+  confidence: weak -- verify or clear
+  dashboard_title: US Healthcare Investments in Kenya, 1969-2026
+  published: '2026-04-14'
+  url: https://willowhealthmedia.org/kenyas-ksh12-6-billion-primary-healthcare-funds-a-country-analysis/
+WHO_Kenya_Annual_Report_2025_Dashboard.html:
+  _candidates:
+  - '[1] Same country, different worlds: Kenya’s fertility divide in number'
+  - '[1] Same Country, Different Risks: The uneven reality of pregnancy in '
+  - '[1] Kenya’s Ksh12.6 Billion Primary Healthcare Funds: A country analys'
+  confidence: weak -- verify or clear
+  dashboard_title: 'WHO Kenya Country Office: Annual Report 2025'
+  needs_check: WHO annual report was citing the fertility divide
+  published: '2026-05-19'
+  url: null
+ebola-tracker-v3.html:
+  article_title: 'Ebola in Numbers: Tracking the Bundibugyo Outbreak'
+  dashboard_title: Tracking Ebola — The 2026 Bundibugyo Outbreak
+  published: '2026-06-02'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/ebola-in-numbers-tracking-the-bundibugyo-outbreak/
+kenya-us-tracker.html:
+  article_title: 'Half a century of care: How US funding shaped Kenya’s health systems'
+  dashboard_title: The American Footprint in Kenya, Bases & Billions, 1969-2026
+  published: '2026-06-26'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/half-a-century-of-care-how-us-funding-shaped-kenyas-health-systems/
+kenya_medical_claims_pc.html:
+  article_title: 'Private Health Insurance in Kenya: Same ward, same procedure, different
+    prices'
+  dashboard_title: 2026 Kenya Medical Industry Analytics — Interactive Dashboard
+  published: '2026-06-30'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/private-health-insurance-in-kenya-same-ward-same-procedure-different-prices/
+malaria_burden_dashboard.html:
+  article_title: 25 Years On. Why war on malaria is losing momentum
+  dashboard_title: Where the world stands on malaria, 2000 to 2024 · Willow Health
+    Media
+  published: '2026-08-11'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/25-years-on-why-war-on-malaria-is-losing-momentum/
+pregnancy_outcomes_dashboard.html:
+  article_title: 'Same Country, Different Risks: The uneven reality of pregnancy in
+    Kenya'
+  dashboard_title: Pregnancy Outcomes in Kenya — KDHS 2022
+  published: '2026-04-28'
+  source: Dashboards.docx, newsroom-supplied, applied 2026-10-09
+  url: https://willowhealthmedia.org/same-country-different-risks-the-uneven-reality-of-pregnancy-in-kenya/

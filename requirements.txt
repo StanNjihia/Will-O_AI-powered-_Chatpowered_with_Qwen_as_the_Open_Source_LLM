@@ -1,0 +1,32 @@
+# Will-O dependencies. Versions are the ones this was built and tested
+# against; they are pinned at the minor level so a deploy months from now
+# behaves like the machine it was written on.
+
+# --- service ---------------------------------------------------------------
+fastapi~=0.141
+uvicorn~=0.52
+pydantic~=2.13
+
+# --- ingest ----------------------------------------------------------------
+requests~=2.34            # WordPress REST API, YouTube oEmbed
+beautifulsoup4~=4.15      # stripping article HTML, reading dashboard files
+PyYAML~=6.0               # config/*.yaml, evals/*.yaml
+
+# --- retrieval -------------------------------------------------------------
+numpy~=2.5
+# Semantic reranking. ~130MB model on first run, CPU-only, no API key.
+# Retrieval degrades to lexical order if this is missing rather than failing,
+# so it is technically optional -- but a deploy without it measurably loses
+# paraphrase recall (58.3% -> 75.0% recall@3 in evals/run_retrieval_evals.py).
+sentence-transformers~=6.0
+
+# torch is pulled in by sentence-transformers. On a GPU server you may still
+# want the CPU build: the embedding model is small and leaving the GPU
+# entirely to Ollama avoids two processes competing for VRAM.
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch~=2.13
+
+# --- optional: the Anthropic provider --------------------------------------
+# Only needed for WILLO_PROVIDER=anthropic. The local Ollama provider talks
+# HTTP through the standard library and needs nothing installed.
+anthropic~=1.5

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Will-O widget demo — mock article page</title>
+
+<!-- These two make the demo behave like a real article page, and without
+     them it silently tests the wrong thing. The widget reads og:url to tell
+     the server which piece the reader is on: it drives the visibility rule
+     (hide on an article the index does not hold) and it is the referent for
+     "summarise the article". With no og tags the page is just localhost, so
+     both features look broken here while working perfectly in production.
+     Point og:url at a real indexed article. -->
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://willowhealthmedia.org/teenage-pregnancy-in-kenya-numbers-tell-half-the-story/">
+<style>
+  body{font-family:Lato,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;color:#0b2237;background:#fff}
+  .bar{background:#0b2237;color:#fff;padding:14px 28px;font-weight:700;letter-spacing:.02em}
+  .wrap{max-width:680px;margin:0 auto;padding:36px 20px 120px}
+  h1{font-size:30px;line-height:1.22;margin:.2em 0 .3em}
+  .meta{color:#5b7086;font-size:14px;margin-bottom:26px}
+  p{margin:0 0 1.1em;font-size:17px;line-height:1.65}
+  .rule{height:1px;background:rgba(11,34,55,.12);margin:30px 0}
+</style>
+</head>
+<body>
+  <div class="bar">WILLOW HEALTH MEDIA</div>
+  <div class="wrap">
+    <h1>Teenage pregnancy in Kenya: Numbers tell half the story</h1>
+    <div class="meta">Willow Health Media · 5 May 2026</div>
+    <p>Narok (28.1 per cent) and Meru (23.6 per cent) carry more statistical weight, with larger samples of 176 and 206 girls respectively. This cluster broadly follows the contours of pastoral communities with weaker school retention for girls.</p>
+    <p>In the Nyanza region, Homa Bay, Migori and Siaya form a western bloc where widespread poverty intersects with some of Kenya's highest HIV prevalence rates.</p>
+    <div class="rule"></div>
+    <p>This page exists only to test the widget against realistic article furniture — a header, a headline, a dateline and body copy — so the launcher can be judged where it will actually sit.</p>
+    <p>Scroll, resize, and try the launcher in the bottom-right corner.</p>
+  </div>
+  <!-- ?v= is a cache-buster, and it is not optional during development.
+       Browsers cache willo-widget.js aggressively: edit the file, reload the
+       page, and you keep getting the OLD widget with no sign anything is
+       stale. Bump this string whenever the widget changes. The same applies
+       to the real embed on WordPress -- a reader who has loaded the widget
+       once will keep the cached copy until the URL changes. -->
+  <script src="./willo-widget.js?v=2026-09-16a" defer
+          data-api="http://127.0.0.1:8079"
+          data-video-idle="./will-o-still.mp4"
+          data-video-hover="./will-o-speaking.mp4"
+          data-video-smile="./will-o-smiling.mp4"></script>
+</body>
+</html>

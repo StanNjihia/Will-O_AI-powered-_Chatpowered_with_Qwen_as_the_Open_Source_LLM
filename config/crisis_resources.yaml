@@ -1,0 +1,108 @@
+# Crisis and emergency resources
+# =============================================================================
+# These are the highest-stakes strings in Will-O. They are the only text the
+# bot will ever emit to someone who may be in immediate danger, and a wrong
+# number is worse than no number.
+#
+# Two rules govern this file:
+#
+#   1. Nothing here may come from a model's memory. Every entry carries a
+#      source and a verification date.
+#   2. Nothing here reaches a reader until a human at Willow has called the
+#      number and set `newsroom_approved: true` on it.
+#
+# willo/crisis.py refuses to emit any unapproved entry. Until the newsroom
+# signs off, the crisis response falls back to `universal_emergency` below,
+# which is the one thing that is not in doubt.
+#
+# Re-verify every entry every 6 months. Helplines change numbers and hours,
+# and a dead crisis line is a liability.
+# =============================================================================
+
+# Kenya's emergency short codes. Unambiguous, government-operated, no approval
+# gate needed -- this is the safe fallback the whole file degrades to.
+universal_emergency:
+  numbers: ["999", "112", "911"]
+  description: "Kenya national emergency services (police, ambulance, fire)"
+  newsroom_approved: true
+  verified_on: "2026-09-11"
+  source: "Widely published national emergency short codes"
+
+# -----------------------------------------------------------------------------
+# Mental health and suicide prevention
+#
+# STATUS: NOT YET APPROVED. Found via secondary sources only -- a helpline
+# directory and Kenya Red Cross social posts from 2018-2019. Nobody at Willow
+# has called these yet. Until someone does and flips the flag, Will-O will not
+# show them.
+#
+# To approve: call the number, confirm it answers and the hours are right,
+# update `verified_on`, set `newsroom_approved: true`.
+# -----------------------------------------------------------------------------
+mental_health:
+  - name: "Kenya Red Cross counselling line"
+    numbers: ["1199"]
+    hours: "Reported as 24/7"
+    cost: "Toll-free on Safaricom"
+    fallback_number: "+254 703 037 000"
+    newsroom_approved: false
+    verified_on: null
+    source: "Kenya Red Cross social media; https://redcross.or.ke/contact-us/"
+    note: "Primary claim dates to 2018-2019 posts. Confirm still operating."
+
+  - name: "Befrienders Kenya"
+    numbers: ["+254 722 178 177"]
+    hours: "Reported Mon-Fri, 09:00-17:00 -- NOT 24 hours"
+    cost: "Free; phone, SMS and WhatsApp"
+    newsroom_approved: false
+    verified_on: null
+    source: "https://befrienders.org/find-support-now/befrienders-kenya/"
+    note: >
+      Business hours only. If shown, the response must say so, or someone in
+      crisis at 2am calls a line that does not answer and concludes nobody is
+      coming.
+
+  - name: "Niskize"
+    numbers: ["0900 620 800"]
+    hours: "Reported 24-hour call centre"
+    cost: "UNCONFIRMED -- 0900 prefixes are often premium-rate in Kenya"
+    newsroom_approved: false
+    verified_on: null
+    source: "findahelpline.com Kenya listing"
+    note: >
+      Do not approve until the call cost is confirmed. Routing a distressed
+      caller to a premium-rate line would be an unacceptable outcome.
+
+# -----------------------------------------------------------------------------
+# Gender-based violence
+# Willow reports on GBV, so readers will ask. Left empty deliberately rather
+# than filled from model memory -- the newsroom should supply the lines it
+# already trusts and has used in its own reporting.
+# -----------------------------------------------------------------------------
+gender_based_violence: []
+
+# -----------------------------------------------------------------------------
+# Secure tip submission
+#
+# STATUS: NOTHING CONFIGURED, AND NOTHING EXISTS YET.
+#
+# The spec's redirect copy points readers to "our encrypted Signal number or
+# SecureDrop link". Neither appears anywhere on willowhealthmedia.org. Will-O
+# must never point at a secure channel that does not exist -- a source who
+# believes they are protected and is not is the worst failure this project
+# could produce.
+#
+# Until `channel` is filled in and approved, willo/crisis.py routes secure-tip
+# requests to the ordinary contact page with an explicit warning that it is
+# not a confidential channel.
+# -----------------------------------------------------------------------------
+secure_tips:
+  channel: null            # e.g. "signal" | "securedrop"
+  address: null            # Signal number, or SecureDrop .onion address
+  newsroom_approved: false
+  verified_on: null
+  fallback_contact: "https://willowhealthmedia.org/contact-us/"
+  fallback_warning: >
+    This is an ordinary contact form, not a confidential channel. Do not send
+    anything through it that would put you at risk if it were read by someone
+    other than the newsroom.

@@ -1,0 +1,46 @@
+[Unit]
+Description=Will-O reader API (Willow Health Media)
+Documentation=file:///opt/willo/deploy/README.md
+# Ollama serves the model. Starting before it is up is not fatal -- the
+# provider layer returns a clean error and the service keeps running -- but
+# the first readers would get "I can't reach my systems" for no reason.
+After=network-online.target ollama.service
+Wants=network-online.target
+Requires=ollama.service
+
+[Service]
+Type=exec
+User=willo
+Group=willo
+WorkingDirectory=/opt/willo
+EnvironmentFile=/etc/willo.env
+
+# ONE worker, deliberately, and this is not a performance oversight.
+# Sessions, the per-IP rate limiter and the daily cap are all process-local
+# state. --workers 4 would give four independent rate limiters, four daily
+# caps, and would reset a reader's quote ledger whenever their next question
+# landed on a different worker. See docs/RUNBOOK.md.
+ExecStart=/opt/willo/.venv/bin/uvicorn service.app:app \
+          --host 127.0.0.1 --port 8079 --workers 1 --proxy-headers
+
+Restart=always
+RestartSec=5
+# Give in-flight answers time to finish. With reasoning on, an answer takes
+# 15-80 s (measured 2026-10-09); 30 s killed answers mid-thought on every
+# restart and lost the reader's question.
+TimeoutStopSec=120
+KillSignal=SIGINT
+
+# The service reads the index and writes nothing outside its own directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/willo/index /opt/willo/corpus /opt/willo/logs
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=willo-api
+
+[Install]
+WantedBy=multi-user.target

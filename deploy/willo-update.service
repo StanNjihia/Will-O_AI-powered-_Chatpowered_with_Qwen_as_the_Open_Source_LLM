@@ -1,0 +1,32 @@
+[Unit]
+Description=Will-O corpus update (WordPress, YouTube, dashboards, index, vectors)
+Documentation=file:///opt/willo/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=willo
+Group=willo
+WorkingDirectory=/opt/willo
+EnvironmentFile=/etc/willo.env
+
+ExecStart=/opt/willo/.venv/bin/python scripts/update.py
+
+# The vector rebuild is ~5 minutes on CPU and the whole run is ~7. The limit
+# is generous so a slow WordPress response does not kill a run that would
+# have succeeded; it exists to stop a hung run blocking the next one.
+TimeoutStartSec=30min
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/willo/index /opt/willo/corpus /opt/willo/logs
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=willo-update
+
+[Install]
+WantedBy=multi-user.target

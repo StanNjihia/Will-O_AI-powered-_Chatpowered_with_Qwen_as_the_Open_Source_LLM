@@ -1,0 +1,56 @@
+# Derived state. All of it is rebuilt by scripts/update.py, so there is no
+# reason to version it -- and index/ plus corpus/ are tens of megabytes.
+corpus/*.jsonl
+index/*.db
+index/*.db-wal
+index/*.db-shm
+index/*.npy
+index/*.meta.json
+index/*.tmp
+
+# Update logs, written by scripts/scheduled_update.ps1 and the systemd timer.
+# Operational output, not source: useful on the machine, meaningless in git.
+logs/
+
+# The real service config. deploy/willo.env.example IS committed and documents
+# every variable; the filled-in copy holds the health token and must not be.
+willo.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Never commit these. The API key belongs in the server's environment and
+# nowhere else; a key in git history is a key that has to be rotated.
+.env
+.env.*
+*.key
+
+# Widget video masters are large and live on Stanley's desktop anyway. The
+# compressed versions ARE committed -- they are what the site serves, they are
+# only 131KB in total, and regenerating them needs ffmpeg plus the masters.
+widget/src/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+NEWSROOM-PASSCODE.txt
+
+# --- Added 2026-10-23 with the first commit --------------------------------
+# The tester passcode. Shared by hand, never stored anywhere else.
+NEWSROOM-PASSCODE.txt
+
+# Readers' and testers' words. logs/ above already holds conversations and
+# feedback (30-day retention); these are built FROM them, so they carry the
+# same promise and stay on this PC.
+training/**/*.jsonl
+training/intent/pipeline_report.json
+
+# Rebuilt from the code: the answer cache and trained model weights.
+cache/
+models/

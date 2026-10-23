@@ -1,0 +1,78 @@
+# The newsroom's verdicts on Will-O's answers: the preferred answer next to
+# the one it should replace. Read by training/preference/build_pairs.py into
+# the DPO training set, alongside the draft pairs Will-O saves itself
+# (logs/draft_pairs.jsonl) and testers' thumbs (logs/feedback.jsonl).
+#
+# To add one: the reader's question (and the article page if they were on
+# one), the answer Will-O gave, and the answer it should have given. Every
+# claim in a "chosen" answer must be in the article it links -- this file
+# teaches the model, so a wrong fact here becomes a habit.
+#
+# THE RULES THESE TEACH (Stanley, 2026-10-22)
+#   An answer gives the key finding in a sentence or two, with its date,
+#   then the link to the article -- never a bare list of links.
+#   A summary request gets a witty dodge, the key finding for context, the
+#   link, and other links on the same topic.
+
+- id: rwanda-ebola-2026-10-22
+  question: How did Rwanda handle Ebola better?
+  rejected: |-
+    I can point you to the reporting rather than summarise it here.
+    - Ebola surveillance: What Kenya can learn from Rwanda, Uganda
+      https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+    - 50 Years of Ebola: How Uganda stopped the virus in four hours, what Kenya must learn
+      https://willowhealthmedia.org/50-years-of-ebola-how-uganda-contained-the-virus-in-four-hours-what-kenya-must-learn/
+  rejected_because: a bare list of links; the article answers the question in one sentence
+  chosen: |-
+    Willow reported in October 2026 that Rwanda has kept Ebola out with clear rules, digital contact tracing and a shared dashboard for decision makers, while Uganda ended its outbreak through fast testing and thorough contact tracing.
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+
+- id: rwanda-ebola-overreach-2026-10-22
+  question: How did Rwanda handle Ebola better?
+  rejected: |-
+    Willow reported in October 2026 that Kenya's UHAI system screened over 665,000 travellers but failed to stop Ebola due to delays in responding to alerts, while Uganda contained its outbreak through fast testing and contact tracing.
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+  rejected_because: >-
+    claims the article does not make ("failed", "delays"): it says the first
+    patient cleared screening and that the Ministry has not published how
+    fast alerts are answered
+  chosen: |-
+    Willow reported in October 2026 that Rwanda has kept Ebola out with clear rules, digital contact tracing and a shared dashboard for decision makers, while Uganda ended its outbreak through fast testing and thorough contact tracing.
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+
+- id: rwanda-ebola-misattributed-2026-10-22
+  question: How did Rwanda handle Ebola better?
+  rejected: |-
+    Willow has not covered Rwanda’s specific handling of Ebola in the passages provided. The closest published piece discusses Kenya’s lessons from Rwanda and Uganda’s Ebola surveillance strategies, including Rwanda’s focus on mortality monitoring and infection control.
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+  rejected_because: >-
+    passed every check but is wrong twice: the piece does cover Rwanda's
+    handling of Ebola, and mortality surveillance is credited to UGANDA, not
+    Rwanda -- a misattribution a word-level check cannot see
+  chosen: |-
+    Willow reported in October 2026 that Rwanda has kept Ebola out with clear rules, digital contact tracing and a shared dashboard for decision makers, while Uganda ended its outbreak through fast testing and thorough contact tracing.
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+
+- id: border-open-good-2026-10-22
+  question: Why is the Kenya-Uganda border staying open?
+  note: Marked good by the newsroom. Kept as a chosen example of the house pattern.
+  chosen: |-
+    Willow reported in October 2026 that Kenya's border with Uganda remains open because closing it would push travellers to unofficial routes where screening is impossible. The decision focuses on enhancing surveillance, testing, and community vigilance instead of full closure.
+    https://willowhealthmedia.org/ebola-why-kenya-uganda-border-will-remain-open/
+
+- id: summary-ebola-surveillance-2026-10-22
+  question: Summarise the article
+  context: "The reader had just been shown the Ebola surveillance piece."
+  page_url: https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+  rejected: |-
+    Think of me as the friend who hands you the book 📖 Start here:
+    - Ebola surveillance: What Kenya can learn from Rwanda, Uganda
+      https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/
+  rejected_because: a dodge with no finding; the reader learns nothing about the piece
+  chosen: |-
+    I could give you the trailer, but you'd miss the plot twist 🎬 Teaser:
+
+    Willow reported in October 2026 that Kenya's UHAI platform has screened more than 665,000 travellers, but that Ebola is stopped by how fast data turns into a phone call, not by the records alone.
+
+    The twist is waiting in the full piece:
+    https://willowhealthmedia.org/ebola-surveillance-what-kenya-can-learn-from-rwanda-uganda/

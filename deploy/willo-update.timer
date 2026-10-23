@@ -1,0 +1,22 @@
+[Unit]
+Description=Run the Will-O corpus update twice daily (01:00 and 05:00)
+Documentation=file:///opt/willo/deploy/README.md
+
+[Timer]
+# The same two times as the Windows scheduled task this replaces. Early enough
+# that the morning's readers get yesterday's reporting, and a second pass in
+# case the 01:00 run failed or the newsroom published overnight.
+OnCalendar=*-*-* 01:00:00
+OnCalendar=*-*-* 05:00:00
+
+# Run a missed schedule when the machine comes back, rather than skipping to
+# tomorrow. On a server this should rarely fire; on a rebooted one it is the
+# difference between a stale index and a current one.
+Persistent=true
+
+# Both runs would otherwise start at exactly :00 along with every other timer
+# on the box. A small jitter costs nothing and avoids a thundering herd.
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

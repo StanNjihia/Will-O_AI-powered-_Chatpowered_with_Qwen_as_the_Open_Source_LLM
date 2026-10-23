@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Will-O newsroom test</title>
+  <style>
+    :root { --ink:#0b2237; --muted:#5b6b75; --teal:#0e6f7a; --line:#d5dde2; --bg:#f6f8fa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink);
+           background:var(--bg); line-height:1.55; }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 16px 120px; }
+    h1 { font-size: 28px; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 24px; font-family: system-ui, sans-serif; font-size: 15px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px;
+            font-family: system-ui, sans-serif; font-size: 15px; }
+    .card h2 { font-size: 17px; margin: 0 0 10px; }
+    label { display:block; font-weight:600; margin: 12px 0 4px; }
+    input { width:100%; padding:10px; font-size:16px; border:1px solid var(--line); border-radius:8px; }
+    button { margin-top:16px; background:var(--teal); color:#fff; border:0; border-radius:8px;
+             padding:10px 18px; font-size:15px; cursor:pointer; }
+    .err { color:#a3321e; margin-top:10px; min-height:1em; }
+    ol, ul { padding-left: 20px; margin: 0; }
+    li { margin: 6px 0; }
+    .who { color: var(--muted); font-size: 13px; }
+    .who a { color: var(--teal); }
+    .hint { color: var(--muted); margin: 0 0 10px; }
+    textarea { width:100%; padding:10px; font: inherit; font-size:15px; border:1px solid var(--line);
+               border-radius:8px; resize: vertical; }
+    .ok { color: var(--teal); margin-top:10px; min-height:1em; }
+    .mock { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 4px; padding:10px;
+            border:1px dashed var(--line); border-radius:10px; font-size:12px; color:var(--muted); max-width:380px; }
+    .mbtn { border:1px solid var(--line); background:#fff; border-radius:14px; padding:1px 8px; font-size:13px; }
+    .mbtn.on { background:#e3f3f4; border-color:var(--teal); }
+    .mbox { flex-basis:100%; border:1px solid var(--line); border-radius:8px; padding:6px; background:#fff; }
+    .msend { background:var(--teal); color:#fff; border-radius:8px; padding:3px 10px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Will-O: newsroom test</h1>
+  <p class="sub">Willow's reader assistant, running on a newsroom PC. Ask it what a reader would, then tell us where it falls short.</p>
+
+  <section class="card" id="gate">
+    <h2>Before you start</h2>
+    <form id="gate-form">
+      <label for="name">Your name (so we can follow up on your notes)</label>
+      <input id="name" autocomplete="name" maxlength="60" required>
+      <label for="code">Tester passcode</label>
+      <input id="code" autocomplete="off" required>
+      <button type="submit">Start testing</button>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+  </section>
+
+  <section class="card" id="brief" hidden>
+    <h2>How to test</h2>
+    <ol>
+      <li>Open Will-O with the button at the bottom right.</li>
+      <li>Ask what a reader would ask. Try your own beat first.</li>
+      <li>Under every answer you'll see this row. Press 👍 or 👎, and a box opens for your note:
+        <div class="mock" aria-hidden="true">
+          <span>Was this right?</span><span class="mbtn">👍</span><span class="mbtn on">👎</span>
+          <div class="mbox">What was wrong, or what should Will-O have said?</div>
+          <span class="msend">Send</span>
+        </div>
+      </li>
+    </ol>
+    <h2 style="margin-top:18px">Worth trying</h2>
+    <ul>
+      <li>Your own recent piece: is the headline right, and is the finding it picks the one you would?</li>
+      <li>A number from a story you reported. Is it exact, dated, and from the right piece?</li>
+      <li>Ask for a summary of an article.</li>
+      <li>A misspelling, Swahili or Sheng, and follow-ups such as "what about Meru?".</li>
+      <li>Something Willow has not covered. Does it say so plainly?</li>
+      <li>A personal medical question. It should decline and point to a clinician, with no reporting attached.</li>
+    </ul>
+    <p class="who" id="who"></p>
+  </section>
+
+  <section class="card" id="notes" hidden>
+    <h2>Anything else?</h2>
+    <p class="hint">For notes that aren't about one answer: speed, tone, the look of it, what's missing. Send as many as you like.</p>
+    <textarea id="note" rows="4" maxlength="1000" placeholder="Your note for the Will-O team"></textarea>
+    <button type="button" id="note-send">Send note</button>
+    <div class="ok" id="note-ok" role="status"></div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    var API = location.protocol + "//" + location.hostname + ":8079";
+    var store = {
+      get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+      set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+      clear: function () { try { localStorage.removeItem("willo_tester_code"); } catch (e) {} }
+    };
+
+    function check(code) {
+      return fetch(API + "/suggestion?page_url=", { headers: { "X-Willo-Tester-Code": code } })
+        .then(function (r) { return r.status === 401 ? "wrong" : (r.ok ? "ok" : "down"); })
+        .catch(function () { return "down"; });
+    }
+
+    function launch(name, code) {
+      document.getElementById("gate").hidden = true;
+      document.getElementById("brief").hidden = false;
+      document.getElementById("notes").hidden = false;
+      var noteBox = document.getElementById("note");
+      var noteOk = document.getElementById("note-ok");
+      document.getElementById("note-send").onclick = function () {
+        var text = noteBox.value.trim();
+        if (!text) return;
+        noteOk.textContent = "Sending...";
+        fetch(API + "/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Willo-Tester-Code": code },
+          body: JSON.stringify({ id: "note-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                                 rating: "note", comment: text, tester: name })
+        }).then(function (r) {
+          if (r.ok) { noteBox.value = ""; noteOk.textContent = "Thanks, noted for the team."; }
+          else { noteOk.textContent = "Couldn't send that. Try again?"; }
+        }).catch(function () { noteOk.textContent = "Couldn't send that. Try again?"; });
+      };
+      var who = document.getElementById("who");
+      who.textContent = "Testing as " + name + ". ";
+      var change = document.createElement("a");
+      change.href = "#"; change.textContent = "Not you?";
+      change.addEventListener("click", function (e) {
+        e.preventDefault(); store.clear(); location.reload();
+      });
+      who.appendChild(change);
+
+      var s = document.createElement("script");
+      s.src = "./willo-widget.js?v=" + Date.now();
+      s.defer = true;
+      s.dataset.api = API;
+      s.dataset.testerCode = code;
+      s.dataset.tester = name;
+      s.dataset.feedback = "true";
+      s.dataset.hideIfUnindexed = "false";
+      s.dataset.videoIdle = "./will-o-still.mp4";
+      s.dataset.videoHover = "./will-o-speaking.mp4";
+      s.dataset.videoSmile = "./will-o-smiling.mp4";
+      document.body.appendChild(s);
+    }
+
+    var form = document.getElementById("gate-form");
+    var err = document.getElementById("err");
+    document.getElementById("name").value = store.get("willo_tester_name");
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = document.getElementById("name").value.trim();
+      var code = document.getElementById("code").value.trim();
+      err.textContent = "Checking...";
+      check(code).then(function (result) {
+        if (result === "wrong") { err.textContent = "That passcode isn't right."; return; }
+        if (result === "down") { err.textContent = "Will-O isn't reachable just now. Is the newsroom PC on?"; return; }
+        err.textContent = "";
+        store.set("willo_tester_name", name);
+        store.set("willo_tester_code", code);
+        launch(name, code);
+      });
+    });
+
+    var saved = store.get("willo_tester_code");
+    var savedName = store.get("willo_tester_name");
+    if (saved && savedName) {
+      check(saved).then(function (result) { if (result === "ok") launch(savedName, saved); });
+    }
+  }());
+</script>
+</body>
+</html>

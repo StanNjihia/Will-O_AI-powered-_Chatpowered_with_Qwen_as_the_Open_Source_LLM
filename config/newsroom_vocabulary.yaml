@@ -1,0 +1,86 @@
+# The reader's word for a thing, and the newsroom's.
+#
+# THIS FILE IS FOR THE NEWSROOM TO EDIT. No code change is needed; the next
+# server start picks it up. Nothing here is generated or inferred -- every
+# line is somebody's editorial judgement, which is the point.
+#
+# WHAT IT DOES
+#
+# A reader asks "Who is the head of SHA?". Willow has published "SHA CEO Dr
+# Mercy Mwangangi" forty-nine times and the word "head" almost never in that
+# sense, so the search ranked the wrong pieces. "head" is not wrong. It is
+# just not the word the archive uses.
+#
+# Every term in a group is treated as a way of asking for the same thing. When
+# a reader uses one, the OTHERS ARE ADDED to the search. Nothing is replaced,
+# so a bad entry here can only surface extra articles -- it can never hide the
+# ones the reader's own words would have found.
+#
+# WHAT IT DOES NOT DO
+#
+# It cannot manufacture coverage. Whether Willow has reported on something is
+# still judged on the reader's own words against the corpus, and a subject the
+# archive has never mentioned is still answered "we haven't covered that".
+# Adding "bitcoin: [crypto]" here would not make Will-O claim coverage of
+# either. See assess_coverage() in willo/retrieve.py.
+#
+# HOW TO EDIT
+#
+#   * THE FIRST WORD IN EACH GROUP IS THE ARCHIVE'S OWN. Put the word Willow
+#     actually publishes first; the rest are what readers say instead. The
+#     order matters beyond neatness -- Will-O tells the model "the reader's
+#     'head' is what this newsroom calls 'ceo'", and it reads the first entry
+#     to fill in that second word.
+#   * Group words that are genuinely interchangeable IN A QUESTION. If a
+#     reader swapping one for the other would expect the same articles, they
+#     belong together. If not, make a second group.
+#   * Lowercase. Single words, or two at most.
+#   * Keep groups small. A group of twenty makes every query containing one of
+#     them retrieve on all twenty, which buries the good match in noise.
+#   * Do not add a subject here to make it findable. That is the indexer's
+#     job, not this file's.
+#
+# After editing, run:  python evals/run_retrieval_evals.py
+# It will tell you whether the change helped or quietly cost recall.
+
+groups:
+
+  # Who runs an agency, authority, hospital or company. The case this file
+  # was built for: readers say "head" and "boss", Willow writes "CEO".
+  - [ceo, "chief executive", head, chief, boss, leader, "director general",
+     dg, "managing director"]
+
+  # Government office-holders. Kept SEPARATE from the group above on purpose:
+  # a Cabinet Secretary is not the CEO of anything, and merging the two would
+  # pull ministry politics into every question about an agency's management.
+  #
+  # PS and CS are also kept apart FROM EACH OTHER, and that split is not
+  # cosmetic. Grouped together, "Who is the PS for health?" retrieved the
+  # Cabinet Secretary's articles and the answer came back "the Cabinet
+  # Secretary for Health is Aden Duale" -- a confident answer to a question
+  # nobody asked. Retrieval widening is cheap; two different offices reported
+  # as one is a correction.
+  - [cs, "cabinet secretary", minister]
+  - [ps, "principal secretary"]
+
+  - [covid-19, covid, coronavirus, corona]
+  # The reader's name for a condition and the newsroom's.
+  - [hypertension, "high blood pressure"]
+
+# RESPELLINGS -- the SAME word written differently. Not synonyms.
+#
+#   archive word: [what readers type instead]
+#
+# Unlike the groups above, these count when Will-O decides whether Willow has
+# covered something, because they name the same thing: a reader asking about
+# "monkeypox" is asking about mpox, and "we haven't covered monkeypox" would be
+# false. So the bar is higher -- only add a spelling that could not mean
+# anything else. Never a related subject, never a broader one.
+#
+# Most misspellings need nothing here: Will-O corrects "nemonia" and
+# "tuberclosis" itself, and American spellings (diarrhea, tumor) are matched
+# to Willow's British ones automatically. This is for what neither can reach:
+# a renamed disease the model has never heard of, or a spelling too far from
+# the real word. "mpocks" was called correctly spelled (2026-10-13).
+respellings:
+  mpox: [monkeypox, mpocks, empox]

@@ -1,0 +1,18 @@
+# Willow house style: dark navy and cyan, Lato. Dark only.
+[theme]
+base = "dark"
+primaryColor = "#06add0"
+backgroundColor = "#0a1628"
+secondaryBackgroundColor = "#0f2035"
+textColor = "#e8edf4"
+font = "sans serif"
+
+[server]
+# This machine only. The dashboard shows reader questions that found no
+# coverage, and nothing here needs to be reachable from the Wi-Fi.
+address = "127.0.0.1"
+port = 8501
+headless = true
+
+[browser]
+gatherUsageStats = false
