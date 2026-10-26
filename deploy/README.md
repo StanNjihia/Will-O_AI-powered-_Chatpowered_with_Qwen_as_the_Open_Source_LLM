@@ -105,8 +105,15 @@ the nightly timer depends on. Takes a few minutes, mostly embedding.
 
 ```bash
 sudo install -m 600 -o willo -g willo deploy/willo.env.example /etc/willo.env
+sudo sed -i "s/^WILLO_MEMORY_SECRET=$/WILLO_MEMORY_SECRET=$(openssl rand -hex 32)/" /etc/willo.env
 sudo nano /etc/willo.env          # set WILLO_HEALTH_TOKEN at minimum
 ```
+
+The second line gives the server its own key for the conversation memory the
+widget carries (`service/session_memory.py`), so readers' conversations
+survive restarts and redeploys. Run it once; it only fills an empty value.
+Keep the key when moving to a new machine: a new key ends every open
+conversation's memory (readers simply start a fresh conversation).
 
 Never commit this file. `deploy/willo.env.example` documents every variable.
 

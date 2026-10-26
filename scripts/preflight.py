@@ -154,6 +154,14 @@ def check_config() -> None:
                "WILLO_HEALTH_TOKEN is unset, so /health serves its traffic "
                "counters to anyone who asks")
 
+    # On the server the memory key must come from /etc/willo.env: the
+    # fallback in logs/ is lost if the machine is rebuilt, and with it every
+    # open conversation's memory. On the newsroom PC the fallback is fine.
+    if os.name != "nt" and not os.environ.get("WILLO_MEMORY_SECRET", "").strip():
+        report(WARN, "conversation memory key",
+               "WILLO_MEMORY_SECRET is unset. Run deploy/setup.sh again, or see "
+               "deploy/README.md step 6")
+
     report(OK, "limits", f"/ask {settings.rate_limit_requests} per "
                          f"{settings.rate_limit_window_seconds}s, "
                          f"/coverage {settings.coverage_rate_limit}, "

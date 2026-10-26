@@ -146,10 +146,17 @@ fi
 step "Configuration"
 if [ -f /etc/willo.env ]; then
     skip "/etc/willo.env exists"
+    if sudo grep -q '^WILLO_MEMORY_SECRET=$' /etc/willo.env; then
+        # The conversation memory's signing key: made here, once, so it is
+        # never forgotten on launch day. See service/session_memory.py.
+        sudo sed -i "s/^WILLO_MEMORY_SECRET=$/WILLO_MEMORY_SECRET=$(openssl rand -hex 32)/" /etc/willo.env
+        good "conversation memory key set"
+    fi
 else
     warn "no /etc/willo.env yet. Create it before starting the service:"
     warn "  sudo install -m 600 deploy/willo.env.example /etc/willo.env"
     warn "  sudo nano /etc/willo.env     # set WILLO_HEALTH_TOKEN at minimum"
+    warn "  then run this script again: it sets the conversation memory key"
 fi
 
 # ---------------------------------------------------------------------------
