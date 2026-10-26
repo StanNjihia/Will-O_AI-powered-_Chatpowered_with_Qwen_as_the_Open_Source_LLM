@@ -230,6 +230,22 @@ def answer(session, question: str, asked: str, results: retrieve.Results
            ) -> tuple[str, list[str], dict[str, str]] | None:
     """(text, citations, titles) for a summary request, or None to carry on."""
     results = lead_with_named(asked, results)
+    # "The article" is the exact piece the reader was shown, by address, not
+    # whatever ranks first for its headline: an article and its companion
+    # video share one (2026-10-26).
+    url = getattr(session, "_summary_url", None)
+    if url:
+        norm = url.split("?")[0].rstrip("/")
+        hit = next((h for h in results.hits if h.url.split("?")[0].rstrip("/") == norm), None)
+        if hit is None:
+            title = retrieve.title_for(url) or ""
+            found = retrieve.search(title, limit=8) if title else None
+            hit = next((h for h in (found.hits if found else [])
+                        if h.url.split("?")[0].rstrip("/") == norm), None)
+            if hit is not None:
+                results = dataclasses.replace(found, hits=[hit] + [h for h in found.hits if h is not hit])
+        else:
+            results = dataclasses.replace(results, hits=[hit] + [h for h in results.hits if h is not hit])
     done = teaser(session, question, results)
     if done:
         draft, piece = done

@@ -73,6 +73,10 @@ CREATE TABLE chunks (
 
 CREATE INDEX idx_chunks_doc ON chunks(doc_id);
 CREATE INDEX idx_chunks_type ON chunks(doc_type);
+-- published keeps the time, to the second ("2026-10-24T20:51:23"): with the
+-- date alone, two pieces from one day tied, and "the latest article" named
+-- the morning's piece over the evening's (2026-10-26). Readers are shown the
+-- date; ordering uses the time.
 CREATE INDEX idx_chunks_published ON chunks(published);
 
 -- External-content FTS: the text lives in `chunks`, FTS5 holds only the index.
@@ -163,7 +167,7 @@ def article_rows(record: dict) -> list[dict]:
         "doc_type": doc_type,
         "title": title,
         "url": record.get("url"),
-        "published": (record.get("published") or "")[:10] or None,
+        "published": (record.get("published") or "")[:19] or None,
         "beats": json.dumps(record.get("categories") or []),
         "counties": json.dumps([]),
         "videos": json.dumps(record.get("videos") or []),
@@ -215,7 +219,7 @@ def dashboard_rows(record: dict) -> list[dict]:
         # None where the draft mapping has no confirmed article. Retrieval
         # filters these out rather than citing a file path.
         "url": record.get("url"),
-        "published": (record.get("published") or "")[:10] or None,
+        "published": (record.get("published") or "")[:19] or None,
         "beats": json.dumps(["Data Centre"]),
         "counties": json.dumps(record.get("counties") or []),
         "videos": json.dumps([]),
@@ -299,7 +303,7 @@ def video_rows(record: dict) -> list[dict]:
         "title": record["title"],
         "text": text,
         "url": record["url"],
-        "published": (record.get("published") or "")[:10] or None,
+        "published": (record.get("published") or "")[:19] or None,
         "beats": json.dumps(record.get("beats") or []),
         "counties": json.dumps([]),
         "videos": json.dumps([{"id": record["video_id"], "url": record["url"]}]),
@@ -344,7 +348,7 @@ def build() -> None:
             record["id"],
             record.get("content_type") or record.get("type") or "article",
             record["title"], record.get("url"),
-            (record.get("published") or "")[:10] or None,
+            (record.get("published") or "")[:19] or None,
             json.dumps(record.get("categories") or []),
             json.dumps([]),
             json.dumps(record.get("videos") or []),
@@ -359,7 +363,7 @@ def build() -> None:
             rows.extend(chunks)
             docs.append((
                 record["id"], "dashboard", record["title"], record.get("url"),
-                (record.get("published") or "")[:10] or None,
+                (record.get("published") or "")[:19] or None,
                 json.dumps(["Data Centre"]),
                 json.dumps(record.get("counties") or []),
                 json.dumps([]), 0,
@@ -373,7 +377,7 @@ def build() -> None:
             rows.extend(chunks)
             docs.append((
                 record["id"], "video", record["title"], record["url"],
-                (record.get("published") or "")[:10] or None,
+                (record.get("published") or "")[:19] or None,
                 json.dumps(record.get("beats") or []),
                 json.dumps([]),
                 json.dumps([{"id": record["video_id"], "url": record["url"]}]), 1,

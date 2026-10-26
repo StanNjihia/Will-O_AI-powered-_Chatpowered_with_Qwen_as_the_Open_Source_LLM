@@ -281,7 +281,7 @@ def _render(name: str, found: dict, since: str | None, until: str | None) -> Too
             lead += f" Another {found['passing']} mention it in passing."
         lead += " The newest are below."
         shown = about[:4]
-    items = [{"url": d["url"], "title": d["title"], "published": d["published"]} for d in shown]
+    items = [{"url": d["url"], "title": d["title"], "published": d["published"][:10]} for d in shown]
     return ToolAnswer(text=lead, kind="topic", tool=name,
                       citations=[i["url"] for i in items], titles={i["url"]: i["title"] for i in items},
                       groups=[{"label": "Newest" if name != "list_pieces" else "Pieces", "items": items}])

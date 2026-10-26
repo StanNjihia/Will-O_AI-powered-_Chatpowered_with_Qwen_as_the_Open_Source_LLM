@@ -154,7 +154,7 @@ def count(question: str, kind: str | None = None, since: str | None = None,
     docs: dict[str, dict] = {}
     for url, title, dtype, published, text in rows:
         d = docs.setdefault(url, {"url": url, "title": title or "", "type": dtype,
-                                  "types": set(), "published": (published or "")[:10], "text": []})
+                                  "types": set(), "published": published or "", "text": []})
         d["types"].add(dtype)
         # An article and the dashboard it carries share an address: the
         # article is the piece.
@@ -166,9 +166,9 @@ def count(question: str, kind: str | None = None, since: str | None = None,
     for d in docs.values():
         if kind and kind not in d["types"]:
             continue
-        if since and d["published"] and d["published"] < since:
+        if since and d["published"] and d["published"][:10] < since[:10]:
             continue
-        if until and d["published"] and d["published"] > until:
+        if until and d["published"] and d["published"][:10] > until[:10]:
             continue
         title, body = d["title"].lower(), " ".join(d["text"]).lower()
         if not all(topics._count(forms[t], title + " " + body) for t in subjects):
@@ -218,7 +218,7 @@ def answer(question: str) -> tuple[str, list[dict]] | None:
     lead += " The newest are below."
     newest = sorted(about, key=lambda d: d["published"], reverse=True)[:4]
     groups = [{"label": "Newest", "items": [{"url": d["url"], "title": d["title"],
-                                              "published": d["published"]} for d in newest]}]
+                                              "published": d["published"][:10]} for d in newest]}]
     return lead, groups
 
 

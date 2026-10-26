@@ -859,7 +859,7 @@ class Session:
             citations=[p["url"] for p in pieces],
             citation_titles={p["url"]: p["title"] for p in pieces},
             groups=[{"label": f"Latest on {named}", "items": [
-                {"url": p["url"], "title": p["title"], "published": p["published"]}
+                {"url": p["url"], "title": p["title"], "published": p["published"][:10]}
                 for p in pieces]}],
         )
 
@@ -889,6 +889,10 @@ class Session:
                 titles.append(title)
         if titles:
             self.last_titles = titles
+            # The address too: an article and its companion video can share a
+            # headline, and "What's the article about?" found the video by
+            # the headline (2026-10-26).
+            self.last_urls = urls[:4]
 
     def _did_you_mean(self, question: str, results) -> dict | None:
         """The suggestion for a reading only one judge backed, or None."""
@@ -1112,13 +1116,16 @@ class Session:
             # on a first turn (2026-10-22).
             named = summary.named_subject(asked)
             target = ""
+            self._summary_url = None
             if named:
                 question = f"What has Willow published about {' '.join(named)}?"
                 log.info("summary request names its subject: %r", named)
             elif self.last_titles:
                 target = self.last_titles[0]
+                self._summary_url = (getattr(self, "last_urls", None) or [None])[0]
             if not named and not target and page_url and _is_willow_page(page_url):
                 target = retrieve.title_for(page_url) or ""
+                self._summary_url = page_url
             if named:
                 pass
             elif target:

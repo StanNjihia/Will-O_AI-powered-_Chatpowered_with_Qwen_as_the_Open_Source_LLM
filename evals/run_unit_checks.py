@@ -413,6 +413,20 @@ for question, want in [
 ]:
     expect(f"about_willow.asks_about_people({question!r})", about_willow.asks_about_people(question), want)
 
+# --- Newest first means newest by the minute, not by the day
+import sqlite3  # noqa: E402
+from contextlib import closing  # noqa: E402
+with closing(sqlite3.connect(retrieve.DB_PATH)) as _conn:
+    _dates = [p for (p,) in _conn.execute(
+        "SELECT published FROM documents WHERE doc_type = 'posts' AND published IS NOT NULL")]
+    _newest = _conn.execute("SELECT max(published) FROM documents WHERE url IS NOT NULL "
+                            "AND doc_type != 'pages'").fetchone()[0]
+expect("index keeps publication times (not just dates) for articles",
+       sum(1 for p in _dates if "T" in p) >= 0.9 * max(len(_dates), 1), True)
+_latest = retrieve.recent(1)
+expect("the latest article is the newest by the minute",
+       bool(_latest) and _latest[0]["published"] == _newest, True)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:
