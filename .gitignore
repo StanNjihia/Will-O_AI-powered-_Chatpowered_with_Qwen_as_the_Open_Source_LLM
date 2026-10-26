@@ -60,3 +60,8 @@ models/
 .venv-train/
 training/preference/adapter/
 training/preference/runs/
+evals/results/
+training/preference/willo-adapter.gguf
+training/preference/Modelfile
+training/preference/Modelfile.*
+training/preference/adapter_metrics.json
