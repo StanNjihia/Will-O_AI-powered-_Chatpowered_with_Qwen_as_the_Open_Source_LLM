@@ -438,27 +438,30 @@ expect("indexed_through() is a date the health check can age", isinstance(_age, 
 
 # --- A conversation survives a restart (2026-10-26: the 11:51 restart wiped
 # every session and "Summarise the article" came back "Which piece?")
-import tempfile  # noqa: E402
+# Carried by the widget, signed, nothing on the server's disk: Will-O is going
+# on a server (service/session_memory.py).
 from types import SimpleNamespace  # noqa: E402
-from service import session_store  # noqa: E402
-_saved_dir = session_store.DIR
-with tempfile.TemporaryDirectory() as _tmp:
-    session_store.DIR = Path(_tmp)
-    _sid = "0123456789abcdef0123456789abcdef"
-    _before = SimpleNamespace(last_question="what is the latest", turns=2,
-                              last_titles=["Inside a Safe Ebola Burial"],
-                              last_urls=["https://willowhealthmedia.org/x/"])
-    session_store.save(_sid, _before)
-    _after = SimpleNamespace(last_urls=[], last_titles=[], turns=0)
-    session_store.restore(_after, session_store.load(_sid, 7200) or {})
-    expect("a restarted server remembers the piece just shown",
-           (_after.last_urls, _after.last_titles, _after.turns),
-           (_before.last_urls, _before.last_titles, 2))
-    session_store.save("../../etc/x", _before)
-    expect("only server-issued ids name a file",
-           sorted(p.name for p in Path(_tmp).iterdir()), [f"{_sid}.json"])
-    expect("an expired conversation is not restored", session_store.load(_sid, -1), None)
-session_store.DIR = _saved_dir
+from service import session_memory  # noqa: E402
+_sid = "0123456789abcdef0123456789abcdef"
+_before = SimpleNamespace(last_question="what is the latest", turns=2,
+                          last_titles=["Inside a Safe Ebola Burial"],
+                          last_urls=["https://willowhealthmedia.org/x/"])
+_token = session_memory.seal(_sid, _before)
+_after = SimpleNamespace(last_urls=[], last_titles=[], turns=0)
+session_memory.restore(_after, session_memory.unseal(_token, _sid, 7200) or {})
+expect("a restarted server remembers the piece just shown",
+       (_after.last_urls, _after.last_titles, _after.turns),
+       (_before.last_urls, _before.last_titles, 2))
+_body, _sig = _token.rsplit(".", 1)
+_forged = _body[:-4] + ("AAAA" if _body[-4:] != "AAAA" else "BBBB") + "." + _sig
+expect("a memory changed in the browser is refused",
+       session_memory.unseal(_forged, _sid, 7200), None)
+expect("a memory only opens for its own conversation",
+       session_memory.unseal(_token, "f" * 32, 7200), None)
+expect("an expired memory is refused", session_memory.unseal(_token, _sid, -1), None)
+expect("junk sent as memory is refused",
+       [session_memory.unseal(x, _sid, 7200) for x in (None, "", "x", "a.b", "." * 9000)],
+       [None] * 5)
 
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402

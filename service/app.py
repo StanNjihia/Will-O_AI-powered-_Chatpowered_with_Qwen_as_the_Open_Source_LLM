@@ -78,7 +78,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from service import conversations, session_store
+from service import conversations, session_memory
 from service.config import settings
 from willo.answer import Session
 from willo import crisis, embeddings, llm, load, retrieve, suggest, telemetry
@@ -216,12 +216,11 @@ def _visit_sweeper(stop: threading.Event) -> None:
             last_purge = time.time()
             try:
                 conversations.purge()
-                session_store.purge(settings.session_idle_seconds)
             except Exception as exc:          # noqa: BLE001
                 log.warning("conversation purge failed: %s", exc)
 
 
-def get_session(session_id: str | None) -> tuple[str, Session]:
+def get_session(session_id: str | None, memory: str | None = None) -> tuple[str, Session]:
     """Fetch or create a session, evicting idle and excess ones."""
     now = time.time()
 
@@ -246,14 +245,14 @@ def get_session(session_id: str | None) -> tuple[str, Session]:
             _sessions[session_id] = (session, now)
             return session_id, session
 
-        # A conversation this server does not hold, but saved before a
-        # restart: picked up where it left off, under the same id. See
-        # service/session_store.py.
+        # A conversation this server does not hold (a restart, another
+        # server) whose widget sent back the memory Will-O signed: picked up
+        # where it left off, under the same id. See service/session_memory.py.
         if session_id:
-            saved = session_store.load(session_id, settings.session_idle_seconds)
+            saved = session_memory.unseal(memory, session_id, settings.session_idle_seconds)
             if saved is not None:
                 session = Session(use_classifier=settings.use_classifier)
-                session_store.restore(session, saved)
+                session_memory.restore(session, saved)
                 _sessions[session_id] = (session, now)
                 return session_id, session
 
@@ -437,10 +436,17 @@ class AskRequest(BaseModel):
     # A random id the widget makes per question, so it can ask /progress
     # which stage the answer has reached. Optional; carries nothing else.
     progress_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    # The conversation's memory as the last answer handed it over, signed.
+    # Lets a restarted server carry on the conversation. See
+    # service/session_memory.py.
+    memory: str | None = Field(default=None, max_length=session_memory.MAX_CHARS)
 
 
 class AskResponse(BaseModel):
     answer: str
+    # Signed memory for the widget to send back with the next question; ""
+    # after a crisis. Opaque to the client.
+    memory: str = ""
     # A topic reading list (kind "topic"): [{label, items: [{url, title,
     # published}]}]. Empty otherwise. See willo/topics.py.
     groups: list[dict] = []
@@ -804,7 +810,7 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
                                f"{settings.max_question_chars} characters."},
         )
 
-    session_id, session = get_session(payload.session_id)
+    session_id, session = get_session(payload.session_id, payload.memory)
 
     # NEVER limited, queued or shed: a crisis message. Someone saying they
     # want to die is answered from fixed copy in under a millisecond, and must
@@ -987,13 +993,6 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
     # The anonymous transcript, for reviewing answers: no IP, no session id,
     # redacted, crisis text never kept. See service/conversations.py.
     # The watcher's cache-warming questions are not a reader's.
-    # The conversation's memory, so a restart does not erase it. Never a
-    # crisis turn.
-    if result.kind != "crisis" and request.headers.get("X-Willo-Warm") != "1":
-        try:
-            session_store.save(session_id, session)
-        except OSError as exc:
-            log.warning("could not save conversation memory: %s", exc)
     if request.headers.get("X-Willo-Warm") != "1":
         conversations.record(session_id, session.turns, question, result, shed, payload.page_url)
 
@@ -1010,6 +1009,8 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
         quick=shed,
         groups=result.groups,
         corrected=getattr(result, "corrected", {}) or {},
+        # The conversation's memory, kept by the widget. None after a crisis.
+        memory="" if result.kind == "crisis" else session_memory.seal(session_id, session),
     )
 
 

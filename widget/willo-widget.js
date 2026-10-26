@@ -583,6 +583,11 @@
     // for a reader who never asked for one.
     var sessionId = null;
     try { sessionId = sessionStorage.getItem("willo_session"); } catch (e) {}
+    // The conversation's memory, signed by the server and opaque here: sent
+    // back with each question so a restarted server can carry on. Same tab
+    // lifetime as the session id. See service/session_memory.py.
+    var memory = null;
+    try { memory = sessionStorage.getItem("willo_memory"); } catch (e) {}
     var greeted = false;
     var busy = false;
 
@@ -1134,7 +1139,8 @@
           session_id: sessionId,
           page_url: canonicalUrl(),
           exact: exact,
-          progress_id: progressId
+          progress_id: progressId,
+          memory: memory
         })
       })
         .then(function (r) {
@@ -1154,6 +1160,12 @@
           }
           sessionId = res.data.session_id;
           try { sessionStorage.setItem("willo_session", sessionId); } catch (e) {}
+          // Empty after a crisis reply: nothing of that turn is kept.
+          memory = res.data.memory || null;
+          try {
+            if (memory) sessionStorage.setItem("willo_memory", memory);
+            else sessionStorage.removeItem("willo_memory");
+          } catch (e) {}
           var answered = addMessage(res.data.answer, "bot", res.data);
           if (CONFIG.feedback && res.data.kind !== "crisis") {
             addFeedback(answered, sent, res.data);

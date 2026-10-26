@@ -586,13 +586,21 @@ redaction misses (a rare name, a clinic and a date). No notice is shown in the w
 
 A restart used to wipe every open conversation: the widget quietly started a
 new one, and "Summarise the article" came back "Which piece do you mean?".
-`service/session_store.py` now writes, after each answer, only what a follow-up
-needs (last question, headlines and links just shown, last topic, turn count,
-witty lines used) to `logs/sessions/<random session id>.json`. No IP, nothing
-about the reader, never a crisis turn, never a warm-up request. A file goes
-after `WILLO_SESSION_IDLE` (two hours) idle, the same life a session
-has in memory; the hourly sweep deletes it. The quote ledger is not kept, so a
-restored conversation starts a fresh one.
+Now each answer carries `memory`, the few things a follow-up needs (last
+question, headlines and links just shown, last topic, turn count, witty lines
+used), signed by the server. The widget keeps it in the reader's tab
+(sessionStorage) and sends it back with the next question; a server that does
+not know the conversation restores it from that. `service/session_memory.py`.
+
+* nothing is written to the server's disk, so it works the same on this PC,
+  on the server, after a redeploy or a move to another machine
+* a crisis reply carries no memory and the widget drops what it held
+* refused if changed in the browser, sent for another conversation, or older
+  than `WILLO_SESSION_IDLE` (two hours)
+* signed with `WILLO_MEMORY_SECRET` if set (set it on the server, in
+  willo.env, so a rebuilt machine keeps open conversations), else a random
+  key made once in `logs/memory-secret`
+* the quote ledger is not carried, so a restored conversation starts a fresh one
 
 ## Archive tools and speed settings (since 2026-10-22)
 
