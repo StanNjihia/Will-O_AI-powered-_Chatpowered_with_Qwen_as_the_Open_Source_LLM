@@ -582,6 +582,18 @@ republished or used for anything else. `service/conversations.py`:
 Even without stored identifiers, a reader can type identifying details the
 redaction misses (a rare name, a clinic and a date). No notice is shown in the widget (newsroom's decision).
 
+## Conversation memory across restarts (since 2026-10-26)
+
+A restart used to wipe every open conversation: the widget quietly started a
+new one, and "Summarise the article" came back "Which piece do you mean?".
+`service/session_store.py` now writes, after each answer, only what a follow-up
+needs (last question, headlines and links just shown, last topic, turn count,
+witty lines used) to `logs/sessions/<random session id>.json`. No IP, nothing
+about the reader, never a crisis turn, never a warm-up request. A file goes
+after `WILLO_SESSION_IDLE` (two hours) idle, the same life a session
+has in memory; the hourly sweep deletes it. The quote ledger is not kept, so a
+restored conversation starts a fresh one.
+
 ## Archive tools and speed settings (since 2026-10-22)
 
 The model is handed tools in the same call it answers with (`willo/tools.py`):

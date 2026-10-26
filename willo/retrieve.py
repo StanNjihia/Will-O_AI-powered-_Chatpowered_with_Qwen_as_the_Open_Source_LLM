@@ -449,7 +449,11 @@ def indexed_through(db_path: Path | None = None) -> str | None:
         return None
     finally:
         conn.close()
-    return row[0] if row else None
+    # The date only. The index keeps publication times to the second (for
+    # ordering), and the full time here made the health check's corpus age
+    # null, which silently switched off the "no new articles" alert
+    # (2026-10-26).
+    return row[0][:10] if row and row[0] else None
 
 
 def content_terms(query: str) -> list[str]:

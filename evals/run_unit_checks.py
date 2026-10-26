@@ -427,6 +427,39 @@ _latest = retrieve.recent(1)
 expect("the latest article is the newest by the minute",
        bool(_latest) and _latest[0]["published"] == _newest, True)
 
+# Freshness is a date, so the health check can count its age in days.
+from datetime import date as _date  # noqa: E402
+_through = retrieve.indexed_through()
+try:
+    _age = (_date.today() - _date.fromisoformat(_through)).days if _through else None
+except ValueError:
+    _age = None
+expect("indexed_through() is a date the health check can age", isinstance(_age, int), True)
+
+# --- A conversation survives a restart (2026-10-26: the 11:51 restart wiped
+# every session and "Summarise the article" came back "Which piece?")
+import tempfile  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from service import session_store  # noqa: E402
+_saved_dir = session_store.DIR
+with tempfile.TemporaryDirectory() as _tmp:
+    session_store.DIR = Path(_tmp)
+    _sid = "0123456789abcdef0123456789abcdef"
+    _before = SimpleNamespace(last_question="what is the latest", turns=2,
+                              last_titles=["Inside a Safe Ebola Burial"],
+                              last_urls=["https://willowhealthmedia.org/x/"])
+    session_store.save(_sid, _before)
+    _after = SimpleNamespace(last_urls=[], last_titles=[], turns=0)
+    session_store.restore(_after, session_store.load(_sid, 7200) or {})
+    expect("a restarted server remembers the piece just shown",
+           (_after.last_urls, _after.last_titles, _after.turns),
+           (_before.last_urls, _before.last_titles, 2))
+    session_store.save("../../etc/x", _before)
+    expect("only server-issued ids name a file",
+           sorted(p.name for p in Path(_tmp).iterdir()), [f"{_sid}.json"])
+    expect("an expired conversation is not restored", session_store.load(_sid, -1), None)
+session_store.DIR = _saved_dir
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

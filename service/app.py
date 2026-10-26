@@ -78,7 +78,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from service import conversations
+from service import conversations, session_store
 from service.config import settings
 from willo.answer import Session
 from willo import crisis, embeddings, llm, load, retrieve, suggest, telemetry
@@ -216,6 +216,7 @@ def _visit_sweeper(stop: threading.Event) -> None:
             last_purge = time.time()
             try:
                 conversations.purge()
+                session_store.purge(settings.session_idle_seconds)
             except Exception as exc:          # noqa: BLE001
                 log.warning("conversation purge failed: %s", exc)
 
@@ -244,6 +245,17 @@ def get_session(session_id: str | None) -> tuple[str, Session]:
                 session.visit_start = now
             _sessions[session_id] = (session, now)
             return session_id, session
+
+        # A conversation this server does not hold, but saved before a
+        # restart: picked up where it left off, under the same id. See
+        # service/session_store.py.
+        if session_id:
+            saved = session_store.load(session_id, settings.session_idle_seconds)
+            if saved is not None:
+                session = Session(use_classifier=settings.use_classifier)
+                session_store.restore(session, saved)
+                _sessions[session_id] = (session, now)
+                return session_id, session
 
         # Under memory pressure drop the least recently used. A dropped
         # session loses its quote ledger, which is a real (if bounded)
@@ -975,6 +987,13 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
     # The anonymous transcript, for reviewing answers: no IP, no session id,
     # redacted, crisis text never kept. See service/conversations.py.
     # The watcher's cache-warming questions are not a reader's.
+    # The conversation's memory, so a restart does not erase it. Never a
+    # crisis turn.
+    if result.kind != "crisis" and request.headers.get("X-Willo-Warm") != "1":
+        try:
+            session_store.save(session_id, session)
+        except OSError as exc:
+            log.warning("could not save conversation memory: %s", exc)
     if request.headers.get("X-Willo-Warm") != "1":
         conversations.record(session_id, session.turns, question, result, shed, payload.page_url)
 
