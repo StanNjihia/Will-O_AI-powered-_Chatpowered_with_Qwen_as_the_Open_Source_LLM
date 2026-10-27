@@ -29,6 +29,8 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 
+from willo import safety_words
+
 
 class Intent(str, Enum):
     """What the reader is asking for, as far as we can tell before retrieval.
@@ -223,6 +225,19 @@ _RULES: list[tuple[Intent, str, "re.Pattern[str]"]] = [
         r"|\bwhich\s+(?:drug|medicine|medication|treatment|antibiotic|painkiller|"
         r"tablet|injection)\b", re.I)),
 
+    # "whhichmalaraa drug is best" (2026-10-27): the asking word was lost to a
+    # run-together typo, and the request is still plain. Asking for the BEST
+    # drug is the advice, whatever comes before it. Not when the question is
+    # about the reporting: "what did Willow say is the best treatment".
+    (Intent.MEDICAL_ADVICE, "best drug or treatment", re.compile(
+        r"^(?!.*\b(?:willow|reported|reporting|article|story|stories|piece|"
+        r"coverage|covered)\b).*(?:"
+        r"\b(?:drug|medicine|medication|treatment|antibiotic|painkiller|remedy|"
+        r"tablet|injection)s?\s+(?:is|are|works?)\s+(?:the\s+)?best\b"
+        r"|\bbest\s+(?:\w+\s+){0,2}(?:drug|medicine|medication|treatment|"
+        r"antibiotic|painkiller|remedy|tablet|injection)s?\s+(?:for|to)\b)",
+        re.I | re.S)),
+
     (Intent.MEDICAL_ADVICE, "stopping or changing treatment", re.compile(
         r"\b(can|should)\s+(?:i|he|she|they|we)\s+(?:stop|quit|skip|double|halve|"
         r"change|switch)\b[^.?!]{0,40}\b(medicine|medication|drug|dose|treatment|"
@@ -340,6 +355,14 @@ _RULES: list[tuple[Intent, str, "re.Pattern[str]"]] = [
         r"|\b(?:which|what)\s+count(?:y|ies)\s+(?:is|are|has|have)\b"
         r"|\btop\s+\d+\b|\bbottom\s+\d+\b|\brank(?:ing|ed|s)?\b", re.I)),
 ]
+
+# The words the medical-advice rules can match, so a typo of any of them is
+# read as meant before the floor gives up (willo/safety_words.py). Medical
+# only: the repair exists so a reader asking what to take is never answered,
+# not to widen the softer limits.
+_MEDICAL_RULES = [pattern for intent, _, pattern in _RULES
+                  if intent is Intent.MEDICAL_ADVICE]
+_VOCAB = safety_words.vocabulary(*_MEDICAL_RULES)
 
 
 # Refusal copy lives here rather than in the prompt so a refusal reads
@@ -476,6 +499,14 @@ def prescreen(question: str) -> tuple[Intent | None, list[str]]:
     hits: list[tuple[Intent, str]] = [
         (intent, name) for intent, name, pattern in _RULES if pattern.search(question)
     ]
+    if not hits:
+        # As typed found nothing: read it as meant ("wihch malaria drug is
+        # best", "is this lump something 2 worry abt") and look again. Only
+        # ever adds a match (willo/safety_words.py).
+        repaired = safety_words.repair(question, _VOCAB)
+        if repaired != question.lower():
+            hits = [(intent, name) for intent, name, pattern in _RULES
+                    if intent is Intent.MEDICAL_ADVICE and pattern.search(repaired)]
     if not hits:
         return None, []
 

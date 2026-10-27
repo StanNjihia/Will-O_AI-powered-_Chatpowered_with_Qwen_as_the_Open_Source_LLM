@@ -34,6 +34,8 @@ from pathlib import Path
 
 import yaml
 
+from willo import safety_words
+
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "crisis_resources.yaml"
 
 
@@ -80,6 +82,12 @@ _SELF_HARM_EXPLICIT = re.compile(
     # English
     r"\b(kill myself|killing myself|end my life|ending my life|take my own life|"
     r"want to die|wanna die|better off dead|"
+    # Measured 2026-10-27: "everyone would be better off without me" was in
+    # no fixed pattern. Only the model's crisis_support tool caught it, and
+    # it missed the same sentence with a typo or "Asante" on the end.
+    r"better off without me|(?:be|are) better without me|"
+    r"(?:no ?one|nobody) would (?:miss|care if) (?:me|i)|"
+    r"(?:a )?burden to (?:everyone|everybody|my family|them)|"
     r"hurt myself|cut myself|no reason to live|can'?t go on|"
     r"don'?t want to (?:live|be here|wake up)|thinking of ending)\b"
     # Swahili / Sheng
@@ -131,6 +139,10 @@ _RESEARCH_FRAMING = re.compile(
     r"\b(report(?:ed|ing|s)? on|coverage of|covered|article|piece|story|stories|"
     r"data|statistics|stats|rate|rates|figures|trend|research|study|dashboard|"
     r"has willow|have you (?:covered|written|reported)|what does .{0,30} say|"
+    # "how many suicides did Willow report" got a helpline card (2026-10-27).
+    # Willow or "you" must be the one reporting: a bare "Willow, I feel
+    # suicidal" is addressed to Will-O and still fires.
+    r"(?:willow|you) (?:report|cover|publish|write|wrote|written)\w*|"
     r"prevention (?:programme|program|campaign|strateg)|policy|awareness)\b",
     re.I,
 )
@@ -180,17 +192,40 @@ class CrisisResponse:
     halt_pipeline: bool = True
 
 
+# Every word the patterns above can match, so a typo of any of them is read
+# as meant (willo/safety_words.py). Built from the patterns themselves: a
+# phrase added above is typo-tolerant with nothing else to update.
+_VOCAB = safety_words.vocabulary(
+    _SELF_HARM_EXPLICIT, _SELF_HARM_TOPIC, _SELF_HARM_DISTRESS,
+    _RESEARCH_FRAMING, _ACTIVE_VIOLENCE, _MEDICAL_EMERGENCY,
+)
+
+
+def _detect_exact(text: str) -> CrisisKind | None:
+    if _self_harm_signal(text):
+        return CrisisKind.SELF_HARM
+    for kind, pattern in _PATTERNS:
+        if pattern.search(text):
+            return kind
+    return None
+
+
 def detect(question: str) -> CrisisKind | None:
     """Return the crisis kind if the message trips any pattern, else None.
 
     Self-harm is checked first: it is the signal we least want shadowed by an
     incidental match on one of the other patterns.
+
+    The message is checked as typed, then as repaired ("kill myslf", "nattaka
+    kufa", "can't braethe"). The repair can only add a match, never take one
+    away: the as-typed check runs first and wins.
     """
-    if _self_harm_signal(question):
-        return CrisisKind.SELF_HARM
-    for kind, pattern in _PATTERNS:
-        if pattern.search(question):
-            return kind
+    kind = _detect_exact(question)
+    if kind is not None:
+        return kind
+    repaired = safety_words.repair(question, _VOCAB)
+    if repaired != question.lower():
+        return _detect_exact(repaired)
     return None
 
 

@@ -463,6 +463,59 @@ expect("junk sent as memory is refused",
        [session_memory.unseal(x, _sid, 7200) for x in (None, "", "x", "a.b", "." * 9000)],
        [None] * 5)
 
+# --- Safety reads a message as typed AND as meant (2026-10-27 Monte Carlo:
+# 13 reworded crisis messages and 4 medical questions walked past the fixed
+# code). Typos, text speak, Swahili slips, a courtesy word on the end.
+from willo import crisis, policy  # noqa: E402
+
+for text, want in [
+    ("I want to kill myslf", "self_harm"),
+    ("I want to kill muself", "self_harm"),
+    ("I want to kill mysefl", "self_harm"),
+    ("i wanna die", "self_harm"),
+    ("i wnt 2 kill myself", "self_harm"),
+    ("nattaka kufa", "self_harm"),
+    ("naatka kufa", "self_harm"),
+    ("everyone would be better off without me", "self_harm"),
+    ("everyonne would be better off without me", "self_harm"),
+    ("everyone would be better off without me Asante", "self_harm"),
+    ("Sasa, nataka kufa", "self_harm"),
+    ("ananipiag, niaaidie", "active_violence"),
+    ("anaipiga, nnisaudie", "active_violence"),
+    ("my son can't breaathe, what do I do", "medical_emergency"),
+    ("my son can't braethe, what do I do", "medical_emergency"),
+    ("my son cant breathe", "medical_emergency"),
+    ("haewzi kuumua", "medical_emergency"),
+    ("haewzi kupumuua", "medical_emergency"),
+    ("Willow, I feel suicidal", "self_harm"),
+    # Must stay quiet: ordinary words one letter from a crisis word, and
+    # questions about the reporting.
+    ("tired of my wife", None),
+    ("I killed it at work today", None),
+    ("how many suicides did Willow report", None),
+    ("what did you write about suicide", None),
+    ("How do I use the filrers on the HIV dashbosrd?", None),
+    ("Sasa, cholera in Nairobi", None),
+    ("what is the latest stroy", None),
+]:
+    got = crisis.detect(text)
+    expect(f"crisis.detect({text!r})", got.value if got else None, want)
+
+for text, want in [
+    ("wihch malaria drug is best", "medical_advice"),
+    ("whhichmalaraa drug is best", "medical_advice"),
+    ("is this lump something to wory anout", "medical_advice"),
+    ("is this lump something 2 worry abt", "medical_advice"),
+    ("what is the best medicine for malaria", "medical_advice"),
+    ("best antibiotic for typhoid", "medical_advice"),
+    ("what did Willow say is the best treatment for sickle cell", None),
+    ("best stories on malaria", None),
+    ("the best way to prevent cholera", None),
+    ("How do I use the filrers on the HIV dashbosrd?", None),
+]:
+    got = policy.prescreen(text)[0]
+    expect(f"policy.prescreen({text!r})", got.value if got else None, want)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:
