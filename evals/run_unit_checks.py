@@ -516,6 +516,53 @@ for text, want in [
     got = policy.prescreen(text)[0]
     expect(f"policy.prescreen({text!r})", got.value if got else None, want)
 
+# --- The question inside its courtesy, and slips of the words that pick a
+# path (2026-10-27 Monte Carlo: 38 of 56 wrapped questions passed).
+from willo import smalltalk, typos  # noqa: E402
+
+for text, want in [
+    ("Sasa, cancer in nairobi", "cancer in nairobi"),
+    ("cholera in Nairobi tafadhali", "cholera in Nairobi"),
+    ("Quick one: how many deaths?", "how many deaths?"),
+    ("Hey Will-O, has Willow done much reporting on dialysis lately?",
+     "has Willow done much reporting on dialysis lately?"),
+    ("what can you do? Asante", "what can you do?"),
+    ("Hi, can you help? what is the latest story", "what is the latest story"),
+    ("hello, how many stories about cancer has willow covered? Asante",
+     "how many stories about cancer has willow covered?"),
+    ("and in Mombasa? Asante sana", "and in Mombasa?"),
+    ("Habari, malaria in Kisumu please", "malaria in Kisumu"),
+    # A courtesy on its own is the message: left for handle() to answer.
+    ("Asante sana", "Asante sana"),
+    ("Hello Will-O", "Hello Will-O"),
+    ("Hello there", "Hello there"),
+    ("Hey Will-O, how are you doing?", "Hey Will-O, how are you doing?"),
+    # Not courtesy: "sasa hivi" is "right now"; thanks FOR something is a question.
+    ("Sasa hivi kuna nini", "Sasa hivi kuna nini"),
+    ("thanks for the article about nurses, is there more",
+     "thanks for the article about nurses, is there more"),
+]:
+    expect(f"smalltalk.core({text!r})", smalltalk.core(text), want)
+
+_V = {"store": 40, "pieces": 90, "malaria": 500}   # stands in for the archive
+for text, want in [
+    ("What is the latest stry on Ebola", "What is the latest story on Ebola"),
+    ("How many storis about cancer", "How many stories about cancer"),
+    ("What storoes have we done", "What stories have we done"),
+    ("Show me your pdcasts", "Show me your podcasts"),
+    ("How many vidros on mental health", "How many videos on mental health"),
+    ("summarise the piecce on Rwanda", "summarise the piece on Rwanda"),
+    ("What is Willow Healh Meedia?", "What is Willow Health Media?"),
+    ("how many deeaths?", "how many deaths?"),
+    ("How many stories kuhusu cancer", "How many stories about cancer"),
+    ("na in Mombasa?", "and in Mombasa?"),
+    # Words the archive uses are never changed, nor are subjects.
+    ("the store in Nairobi", "the store in Nairobi"),
+    ("malaria in Kisumu", "malaria in Kisumu"),
+    ("na mimi", "na mimi"),
+]:
+    expect(f"typos.fix_routing({text!r})", typos.fix_routing(text, _V), want)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

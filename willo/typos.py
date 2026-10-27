@@ -194,4 +194,67 @@ def agrees(typed: str, proposal: str, vocab: dict[str, int]) -> bool:
     return proposal in top
 
 
-__all__ = ["COMMON", "agrees", "candidates", "cost", "fix_common", "judge"]
+# --- the words that pick a path ---------------------------------------------
+#
+# COMMON lists typos one by one, and the Monte Carlo study (2026-10-27) found
+# the next ones the list did not have: "latest stry", "how many storis",
+# "pdcasts", "data centter", "vidros", "aricle", "piecce". Each knocked a
+# question off the code path its correct spelling takes. The words that pick
+# a path are few, so a slip of any of them is read as meant by the same rule
+# the safety checks use (safety_words: one edit, two from eight letters; at
+# four letters a dropped, doubled or swapped letter only).
+#
+# Never a word the newsroom itself uses: "store" is not "story" and "piece"
+# stays "piece". Only a token the archive does not contain is repaired.
+ROUTING = frozenset({
+    "latest", "newest", "recent", "story", "stories", "article", "articles",
+    "piece", "pieces", "about", "podcast", "podcasts", "video", "videos",
+    "dashboard", "dashboards", "centre", "center", "series", "published",
+    "reported", "covered", "written", "summarise", "summarize", "summary",
+    "doing", "deaths", "cases", "willow", "health", "media", "touching",
+})
+
+
+# Swahili linking words readers mix into an English question. The paths are
+# written in English, so "how many stories kuhusu cancer" lost its count and
+# "na in Mombasa?" its follow-up. Only words whose English is not in doubt.
+LINKS = {"kuhusu": "about"}
+_LINKS = re.compile(r"\bkuhusu\b", re.I)
+_LEADING_NA = re.compile(r"^\s*na\s+(?=(?:in|on|for|about|what|how|the)\b)", re.I)
+
+
+def fix_routing(text: str, vocab: dict[str, int] | None = None) -> str:
+    """Read a slip of a path-picking word as meant, keeping the reader's casing."""
+    from willo import safety_words          # here: safety_words imports spelling
+
+    text = _LINKS.sub(lambda m: LINKS[m.group(0).lower()], text or "")
+    text = _LEADING_NA.sub("and ", text)
+    if vocab is None:
+        vocab = _archive_vocab()
+
+    def swap(m):
+        word = m.group(0)
+        low = word.lower()
+        if (low in ROUTING or not low.isalpha()
+                or vocab.get(low, 0) >= spelling.MIN_OCCURRENCES):
+            return word
+        fixed = safety_words.nearest(low, ROUTING)
+        if not fixed:
+            return word
+        return fixed.capitalize() if word[0].isupper() else fixed
+    return _WORD.sub(swap, text or "")
+
+
+def _archive_vocab() -> dict[str, int]:
+    import sqlite3
+    from contextlib import closing
+    from willo import retrieve              # here, not at the top: retrieve imports us
+    try:
+        with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
+            return spelling.vocabulary(conn, str(retrieve.DB_PATH))
+    except sqlite3.Error:
+        return {}
+
+
+__all__ = ["COMMON", "ROUTING", "agrees", "candidates", "cost", "fix_common",
+           "fix_routing", "judge"]

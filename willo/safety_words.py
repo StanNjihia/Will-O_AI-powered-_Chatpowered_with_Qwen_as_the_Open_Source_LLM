@@ -75,7 +75,8 @@ def _no_substitution(typed: str, word: str) -> bool:
     return True
 
 
-def _nearest(typed: str, vocab: frozenset[str]) -> str | None:
+def nearest(typed: str, vocab: frozenset[str]) -> str | None:
+    """The word in vocab that typed is a slip of, by the rules above, or None."""
     n = len(typed)
     if n < 4:
         return None
@@ -102,6 +103,6 @@ def repair(text: str, vocab: frozenset[str]) -> str:
             return SMS[token]
         if token in vocab or not token.isalpha():
             return token
-        return _nearest(token, vocab) or token
+        return nearest(token, vocab) or token
 
     return _TOKEN.sub(fix, text.replace("’", "'"))

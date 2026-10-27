@@ -728,6 +728,12 @@ class Session:
         # before anything reads the question. See willo/typos.py.
         if not exact:
             question = typos.fix_common(question)
+            # Then the slips and courtesy that knock a question off its code
+            # path: "latest stry", "kuhusu", "Sasa, ... tafadhali" (Monte Carlo
+            # study, 2026-10-27; typos.fix_routing, smalltalk.core). Never on a
+            # crisis message: that reaches crisis.py exactly as it was sent.
+            if crisis.detect(question) is None:
+                question = smalltalk.core(typos.fix_routing(question))
         self._learn_spelling(question)
         token = retrieve.exact.set(exact)
         try:

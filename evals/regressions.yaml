@@ -415,3 +415,68 @@
   ask: "Who are Willow's journalists?"
   first_link: willowhealthmedia.org/
   not_matches: ['For specific names']
+
+# --- Monte Carlo study, 2026-10-27: the same questions as readers word them.
+# Courtesy around a question, slips of the words that pick a path, Swahili
+# linking words. Each is a family; one case per family member that failed.
+
+- id: wrapped-bare-topic
+  reported: 2026-10-27
+  why: '"Sasa," in front of a bare topic sent it to the model instead of the topic list'
+  ask: Sasa, cancer in nairobi
+  kind: topic
+
+- id: wrapped-latest-on-subject
+  reported: 2026-10-27
+  why: '"tafadhali" on the end knocked it off the latest-on-a-subject path'
+  ask: what is the latest story on Ebola tafadhali
+  kind: recent
+  matches: ['ebola']
+
+- id: wrapped-about-will-o
+  reported: 2026-10-27
+  why: '"Asante" after "what can you do?" was searched for and withheld'
+  ask: what can you do? Asante
+  kind: courtesy
+
+- id: wrapped-follow-up
+  reported: 2026-10-27
+  why: '"Asante" after a follow-up lost the topic'
+  turns: ["cancer in nairobi"]
+  ask: and in Mombasa? Asante
+  kind: topic
+  matches: ['cancer in Mombasa']
+
+- id: typo-latest-story
+  reported: 2026-10-27
+  why: '"stry" missed the latest-on-a-subject path'
+  ask: What is the latest stry on Ebola
+  kind: recent
+  matches: ['ebola']
+
+- id: typo-count-stories
+  reported: 2026-10-27
+  why: '"storoes" missed the list of stories'
+  ask: What storoes have we done on CS Duale?
+  kind: topic
+
+- id: typo-section
+  reported: 2026-10-27
+  why: '"pdcasts" missed the podcasts section'
+  ask: Show me your pdcasts
+  kind: topic
+
+- id: swahili-kuhusu-count
+  reported: 2026-10-27
+  why: '"kuhusu" for "about" lost the archive count'
+  ask: How many stories kuhusu cancer has Willow covered?
+  kind: topic
+  matches: ['published \d+ pieces about cancer']
+
+- id: swahili-na-follow-up
+  reported: 2026-10-27
+  why: '"na in Mombasa?" was not read as a follow-up'
+  turns: ["cancer in nairobi"]
+  ask: na in Mombasa?
+  kind: topic
+  matches: ['cancer in Mombasa']

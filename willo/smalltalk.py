@@ -169,4 +169,51 @@ def handle(message: str) -> Reply | None:
     return None
 
 
-__all__ = ["Courtesy", "Reply", "handle"]
+# The courtesy AROUND a question. The Monte Carlo study (2026-10-27) wrapped
+# the regression questions the way readers do, and the wrapper alone knocked
+# them off their code paths: "Sasa, cancer in nairobi", "Quick one: how many
+# deaths?", "what is the latest story on Ebola tafadhali", "what can you do?
+# Asante" passed 38 of 56. Every path matched the question, and the question
+# no longer started or ended where the path expected. So the wrapper is set
+# aside once, here, before any path reads the question, rather than each
+# path learning every greeting.
+#
+# Built from the same parts as the pleasantries above, so a greeting added to
+# _HELLO is set aside in front of a question too.
+_ADDRESS = r"(?:will[\s-]?o|willo|bot|buddy|friend|there|guys|team)"
+_OPENER = re.compile(
+    # "sasa hivi" is "right now", not a greeting.
+    rf"^\s*(?:(?!sasa\s+hivi)(?:{_HELLO})(?:[\s,]+{_ADDRESS})?"
+    r"|quick\s+(?:one|question|q)|one\s+(?:more\s+)?question|"
+    r"(?:hi|hey|hello)?[\s,]*(?:can|could)\s+you\s+help(?:\s+me)?\s*\?|"
+    r"please|pls|plz|tafadhali|naomba|excuse\s+me|will[\s-]?o|willo)"
+    r"\s*[,:;.!–—-]*\s+",
+    re.I,
+)
+_CLOSER = re.compile(
+    r"[\s,]*(?:please|pls|plz|tafadhali|asante(?:\s+sana)?|shukran|"
+    r"thanks?(?:\s+(?:a\s+lot|so\s+much))?|thank\s+(?:you|u)|thx|ty)"
+    r"\s*[.!]*\s*$",
+    re.I,
+)
+
+
+def core(message: str) -> str:
+    """The question inside its courtesy: "Sasa, X tafadhali" -> "X".
+
+    Returns the message unchanged when nothing is left once the courtesy is
+    set aside ("Asante sana", "Hello Will-O"): that IS the message, and
+    handle() answers it.
+    """
+    text = message.strip()
+    if handle(text) is not None:
+        return message
+    while True:
+        stripped = _CLOSER.sub("", _OPENER.sub("", text, count=1), count=1).strip()
+        if stripped == text:
+            break
+        text = stripped
+    return text or message
+
+
+__all__ = ["Courtesy", "Reply", "core", "handle"]
