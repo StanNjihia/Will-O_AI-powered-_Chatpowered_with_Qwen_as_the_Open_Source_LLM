@@ -563,6 +563,45 @@ for text, want in [
 ]:
     expect(f"typos.fix_routing({text!r})", typos.fix_routing(text, _V), want)
 
+# --- Slips of courtesy and of "contact", "everything", "wat's"; and the
+# window ("this year") read by code on every count and list path (2026-10-27).
+for text, want in [
+    ("what is the laetst story on Ebola tafadhail", "what is the latest story on Ebola"),
+    ("what can you do? Aaante", "what can you do?"),
+    ("and in Mombasa? Asatne", "and in Mombasa?"),
+    ("How can I cotact Wllow?", "How can I contact Willow?"),
+    ("wat's the article about?", "what's the article about?"),
+]:
+    expect(f"routing repair({text!r})",
+           smalltalk.core(typos.fix_routing(typos.fix_common(text), _V)), want)
+
+from willo import archive  # noqa: E402
+expect("subject_of drops the window", archive.subject_of(
+    "How many stories about cholera has Willow published this year?"), ["cholera"])
+expect("subject_of drops 'in 2025'", archive.subject_of("How many stories on SHA in 2025?"),
+       ["sha"])
+for text in ("Show me everything Willow wrote on cholera this year",
+             "show me everything willow wrote on cholera this year",
+             "show me everything on malaria"):
+    expect(f"archive.wants_list({text!r})", archive.wants_list(text), True)
+_found = archive.count("show me everything willow wrote on cholera this year")
+expect("a list read by code keeps 'this year'",
+       bool(_found) and (_found["since"] or "").endswith("-01-01"), True)
+
+# --- The count tool counts pieces only when pieces are asked about: "How
+# many CHPs are there in Kenya?" asks for a figure (2026-10-27).
+from willo import tools  # noqa: E402
+for text, want in [
+    ("How many CHPs are there in Kenya?", False),
+    ("how many people died of cholera in 2025", False),
+    ("How many stories about cancer has Willow covered?", True),
+    ("How many times has Willow written about SHA", True),
+    ("How often does Willow cover TB", True),
+    ("how many videos on mental health", True),
+]:
+    expect(f"tools._asks_for('count_pieces', {text!r})",
+           tools._asks_for("count_pieces", text), want)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

@@ -1005,7 +1005,8 @@ class Session:
         if not counted and archive.wants_list(question):
             found = archive.count(question)
             if found and found.get("about"):
-                listed = tools._render("list_pieces", found, None, None)
+                listed = tools._render("list_pieces", found, found.get("since"),
+                                       found.get("until"))
                 counted = (listed.text, listed.groups)
         if counted:
             lead, groups = counted

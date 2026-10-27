@@ -480,3 +480,31 @@
   ask: na in Mombasa?
   kind: topic
   matches: ['cancer in Mombasa']
+
+- id: this-year-lowercase
+  reported: 2026-10-27
+  why: 'lowercase "show me everything ... this year" was left to the model and listed nothing'
+  ask: show me everything willow wrote on cholera this year
+  kind: topic
+  contains: ["1 January {year}"]
+
+- id: count-this-year-by-code
+  reported: 2026-10-27
+  why: 'the code count ignored "this year" and counted all time'
+  ask: How many stories about cholera has Willow published this year?
+  kind: topic
+  contains: ["1 January {year}"]
+  not_contains: ["cholera has Willow"]
+
+- id: contact-typo
+  reported: 2026-10-27
+  why: '"How can I cotact Wllow?" was refused as medical advice'
+  ask: How can I cotact Wllow?
+  kind_not: [refusal]
+  matches: ['contact']
+
+- id: courtesy-typo
+  reported: 2026-10-27
+  why: 'a slip of the courtesy word ("Asatne") kept it in the question'
+  ask: what can you do? Asatne
+  kind: courtesy

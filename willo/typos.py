@@ -36,7 +36,7 @@ from willo import words as _words
 # NOT themselves words, so nothing a reader meant is ever changed.
 COMMON = {
     "teh": "the", "hte": "the", "th": "the", "tehre": "there", "thier": "their",
-    "waht": "what", "whta": "what", "wat": "what", "wht": "what", "whats": "what's",
+    "waht": "what", "whta": "what", "wat": "what", "wht": "what", "whats": "what's", "wat's": "what's",
     "hwo": "how", "hw": "how", "whre": "where", "wehre": "where", "wich": "which",
     "whcih": "which", "wen": "when", "wy": "why",
     "artcle": "article", "artical": "article", "aticle": "article", "articel": "article",
@@ -212,6 +212,10 @@ ROUTING = frozenset({
     "dashboard", "dashboards", "centre", "center", "series", "published",
     "reported", "covered", "written", "summarise", "summarize", "summary",
     "doing", "deaths", "cases", "willow", "health", "media", "touching",
+    "contact", "everything",
+    # Courtesy too, so smalltalk.core can set a slip of it aside: "Asatne",
+    # "tafadhail" (2026-10-27).
+    "asante", "tafadhali", "please", "thanks", "hello",
 })
 
 

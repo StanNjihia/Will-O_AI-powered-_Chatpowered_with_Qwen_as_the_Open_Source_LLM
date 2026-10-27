@@ -134,8 +134,21 @@ def _asks_for(name: str, question: str) -> bool:
         # were both sent to summarise_piece (2026-10-22).
         from willo import followup, intent_model
         return followup.wants_summary(question) or intent_model.says_summary(question)
+    if name == "count_pieces" and not _ABOUT_PUBLISHING.search(question or ""):
+        # "How many CHPs are there in Kenya?" asks for a figure in the
+        # reporting, not for Willow's pieces about CHPs; the model counted
+        # pieces about 1 run in 5 (Monte Carlo, 2026-10-27). A count of
+        # pieces needs pieces, or Willow's publishing, in the question.
+        return False
     pattern = _ASKS.get(name)
     return pattern is None or bool(pattern.search(question or ""))
+
+
+_ABOUT_PUBLISHING = re.compile(
+    r"\b(stories|story|articles?|pieces?|reports|posts|videos?|features?|items|"
+    r"publications|dashboards?|coverage|times|willow|you|we)\b"
+    r"|\b(written|wrote|write|covered|cover|reported|report|published|publish|done|made|run|ran)\b",
+    re.I)
 
 
 def _close(a: str, b: str) -> bool:

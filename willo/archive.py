@@ -54,6 +54,13 @@ _TOPIC_WORD = re.compile(
     r"featuring|touching)\b", re.I)
 
 
+# The time windows tools._relative_window reads, so they can be set aside.
+_WINDOW = re.compile(
+    r"\b(?:so\s+far\s+)?this\s+(?:year|month)\b|\blast\s+(?:year|month)\b|\bin\s+20\d\d\b|"
+    r"\bsince\s+(?:january|february|march|april|may|june|july|august|september|"
+    r"october|november|december)\b", re.I)
+
+
 def subject_of(question: str) -> list[str]:
     """The subject words of a count question, whatever surrounds them.
 
@@ -65,6 +72,8 @@ def subject_of(question: str) -> list[str]:
     Media" is dropped, but "health" in "mental health" is kept.
     """
     asked = re.sub(r"\bwillow\s+health\s+media\b", " ", question or "", flags=re.I)
+    # The window is not the subject: "cholera this year" counted "year".
+    asked = _WINDOW.sub(" ", asked)
     asks = _ASKS_COUNT.search(asked)
     if asks:
         asked = asked[asks.start():]
@@ -81,7 +90,12 @@ _ASKS_LIST = re.compile(
     rf"\b(?:what|which|any)\s+{_PIECES}\b[^?]*\b(?:done|published|written|wrote|ran|run|"
     r"covered|produced|made|posted|did|have|has)\b"
     rf"|\b(?:list|show\s+me|give\s+me|send\s+me)\s+(?:all\s+)?(?:of\s+)?(?:the\s+|your\s+)?{_PIECES}\b"
-    rf"|\ball\s+(?:the\s+|your\s+)?{_PIECES}\s+(?:on|about|regarding)\b", re.I)
+    rf"|\ball\s+(?:the\s+|your\s+)?{_PIECES}\s+(?:on|about|regarding)\b"
+    # "show me everything Willow wrote on cholera this year" was left to the
+    # model's list tool, which took it for "Show me ..." and not for "show me
+    # ..." (Monte Carlo, 2026-10-27). Everything on a subject is the list.
+    r"|\b(?:list|show\s+me|give\s+me|send\s+me)\s+(?:everything|all)\b[^?]{0,40}?"
+    r"\b(?:on|about|regarding)\b", re.I)
 
 
 def wants_list(question: str) -> bool:
@@ -138,13 +152,22 @@ def count(question: str, kind: str | None = None, since: str | None = None,
     subjects = subject_of(question)
     if not subjects:
         return None
+    if since is None and until is None:
+        # "this year", "last month", "since June", read by code from the
+        # reader's words, on every path. Only the model's list tool read them
+        # until 2026-10-27, so "how many stories on cholera this year"
+        # answered by code counted all time.
+        from willo import tools             # here: tools imports archive
+        window = tools._relative_window(question)
+        if window:
+            since, until = window
     forms = topics.forms_for(subjects)
     with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
         freqs = retrieve.term_frequencies(conn, subjects)
         if not any(freqs.values()):
             # A word the archive never uses: for a count, the answer is none.
             return {"subject": _as_typed(question, subjects), "about": [], "passing": 0,
-                    "never": True}
+                    "never": True, "since": since, "until": until}
         primary = min((t for t in subjects if freqs.get(t)), key=lambda t: freqs[t])
         like = " OR ".join("lower(text) LIKE ?" for _ in forms[primary])
         rows = conn.execute(
@@ -178,7 +201,19 @@ def count(question: str, kind: str | None = None, since: str | None = None,
         else:
             passing += 1
     return {"subject": _as_typed(question, subjects), "about": about, "passing": passing,
-            "kind": kind}
+            "kind": kind, "since": since, "until": until}
+
+
+def _window_words(since: str | None, until: str | None) -> str:
+    """" between 1 January 2026 and 27 October 2026", as the list tool says it."""
+    from willo import tools                 # here: tools imports archive
+    if since and until:
+        return f" between {tools._long(since)} and {tools._long(until)}"
+    if since:
+        return f" since {tools._long(since)}"
+    if until:
+        return f" up to {tools._long(until)}"
+    return ""
 
 
 def answer(question: str) -> tuple[str, list[dict]] | None:
@@ -190,21 +225,22 @@ def answer(question: str) -> tuple[str, list[dict]] | None:
         return None
     about, subject, passing = found["about"], found["subject"], found["passing"]
     noun = _KINDS[found["kind"]] if found.get("kind") else ("piece", "pieces")
+    window = _window_words(found.get("since"), found.get("until"))
     if found.get("never"):
-        return f"Willow hasn't published any {noun[1]} about {subject}.", []
+        return f"Willow hasn't published any {noun[1]} about {subject}{window}.", []
     if not about:
         if not passing:
-            return f"Willow hasn't published any {noun[1]} about {subject}.", []
+            return f"Willow hasn't published any {noun[1]} about {subject}{window}.", []
         return (f"Willow hasn't published {('a ' + noun[0]) if noun[0][0] not in 'aeiou' else ('an ' + noun[0])} "
-                f"mainly about {subject}, but {passing} "
+                f"mainly about {subject}{window}, but {passing} "
                 f"{noun[0] + ' mentions' if passing == 1 else noun[1] + ' mention'} it."), []
     kinds = Counter(d["type"] for d in about)
     parts = [_plural(kinds[k], _KINDS[k]) for k in ("posts", "video", "photo_essay", "dashboard")
              if kinds.get(k)]
     listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
     dates = sorted(d["published"] for d in about if d["published"])
-    span = ""
-    if dates:
+    span = window
+    if dates and not window:
         first, last = _month(dates[0]), _month(dates[-1])
         span = f", in {first}" if first == last else f", from {first} to {last}"
     if found.get("kind"):
