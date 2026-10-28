@@ -623,6 +623,35 @@ expect("story skips code, developer notes and the footer",
 expect("a script-built heading is not a finding",
        dashboard_ingest.extract_sections(_page), ["Nine cases, one cluster"])
 
+# --- "the story ON <subject>" is a new question, "the story about it" points
+# back (2026-10-28: the nurses question after an Ebola answer got Ebola).
+for text, want in [
+    ("What is the story on nurses migration in Kenya?", False),
+    ("what does the article about SHA say", False),
+    ("Tell me about the piece on cholera in Turkana", False),
+    ("What is the story about?", True),
+    ("Summarise the story", True),
+    ("what did the story say about it", True),
+    ("the article on that", True),
+    ("who wrote the article", True),
+]:
+    expect(f"followup.looks_like_followup({text!r})", followup.looks_like_followup(text), want)
+
+# --- Data Centre embeds keep their folder and apostrophes (2026-10-28: 8 of
+# 32 citable dashboards were missed by name, so the server could not read them)
+import wp_ingest  # noqa: E402
+expect("embeds read whole", wp_ingest.extract_dashboards(
+    '<iframe src="https://willowhealthmedia.org/data-centre/El-Nino/El Nino.html"></iframe>'
+    '<iframe src="https://willowhealthmedia.org/data-centre/Ebola\'s_History_and_Timeline.html">'
+    "<iframe src='/data-centre/shif_dashboard/SHIF_Payments_Dashboard.html'>"
+    '<iframe src="/data-centre/5th%20May%20-%20Teenage.html?v=2">'
+    '<a href="/data-centre/">all</a><img src="/data-centre/x.png">'),
+    ["El-Nino/El Nino.html", "Ebola's_History_and_Timeline.html",
+     "shif_dashboard/SHIF_Payments_Dashboard.html", "5th May - Teenage.html"])
+expect("an embed with a folder matches its file by name",
+       dashboard_ingest._match_name("El-Nino/El Nino.html"),
+       dashboard_ingest._match_name("El Nino.html"))
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

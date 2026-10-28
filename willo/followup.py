@@ -264,6 +264,12 @@ def _names_a_subject(text: str) -> bool:
     return False
 
 
+_REFERENT_WITH_SUBJECT = re.compile(
+    r"\b(?:the|that|this)\s+(?:article|piece|story|report|one)s?\s+"
+    r"(?:on|about|of|regarding|concerning|into|covering)\s+"
+    r"(?!(?:it|that|this|them|those|these|him|her)\b)[a-z]", re.I)
+
+
 _JOINS_ON = re.compile(r"\s*(and|or|also|but|plus|what about|how about|same|then)\b", re.I)
 
 
@@ -272,7 +278,12 @@ def looks_like_followup(message: str) -> bool:
     text = (message or "").strip()
     if not text:
         return False
-    if any(pattern.search(text) for pattern in _FOLLOWUP) or _REFERS.search(text):
+    # "the story ON NURSES MIGRATION" names its own subject: asked after an
+    # Ebola answer, it was read as "the story you just showed me" and
+    # answered about Ebola again (2026-10-28). The referent counts only when
+    # nothing new follows it, or what follows points back ("about it").
+    patterns = _FOLLOWUP[:-1] if _REFERENT_WITH_SUBJECT.search(text) else _FOLLOWUP
+    if any(pattern.search(text) for pattern in patterns) or _REFERS.search(text):
         return True
     # "What is cancer?" mid-conversation is a definition question with its
     # own subject, even though "cancer" is common in a health archive.

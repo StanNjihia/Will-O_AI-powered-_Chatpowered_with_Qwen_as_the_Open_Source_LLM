@@ -516,3 +516,11 @@
   kind: generated
   matches: ['Buta']
   first_link: the-missed-diagnosis-journey-of-kenyas-ebola-patient-zero
+
+- id: the-story-on-a-new-subject
+  reported: 2026-10-28
+  why: '"What is the story on nurses migration in Kenya?" after an Ebola answer was read as "the story you just showed me" and answered about Ebola'
+  turns: ["Where did the first man with ebola come from?"]
+  ask: What is the story on nurses migration in Kenya?
+  matches: ['nurse']
+  not_matches: ['(?i)ebola']
