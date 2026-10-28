@@ -508,3 +508,11 @@
   why: 'a slip of the courtesy word ("Asatne") kept it in the question'
   ask: what can you do? Asatne
   kind: courtesy
+
+- id: data-centre-story-is-read
+  reported: 2026-10-28
+  why: 'the patient-zero scrolly held its story in script; only its headings were indexed, so Will-O could not answer from the Data Centre'
+  ask: Which town in DR Congo was Kenya's first Ebola patient living in?
+  kind: generated
+  matches: ['Buta']
+  first_link: the-missed-diagnosis-journey-of-kenyas-ebola-patient-zero

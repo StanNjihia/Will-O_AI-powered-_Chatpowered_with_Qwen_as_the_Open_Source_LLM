@@ -138,9 +138,83 @@ def extract_sections(cleaned: str) -> list[str]:
     funding withdrawal is not in this dataset". They are the highest-value
     text in the file and the main thing worth indexing.
     """
-    return _tags(cleaned, r"<h2\b[^>]*>(.*?)</h2>", 25) + _tags(
+    found = _tags(cleaned, r"<h2\b[^>]*>(.*?)</h2>", 25) + _tags(
         cleaned, r"<h3\b[^>]*>(.*?)</h3>", 25
     )
+    # A heading built by script is a template, not a finding: the Ebola
+    # patient-zero story indexed "'+s.title+'" as its findings (2026-10-28).
+    return [s for s in found if not _TEMPLATE.search(s)]
+
+
+_TEMPLATE = re.compile(r"'\s*\+|\+\s*'|\$\{|\b[a-z]\.[a-z]+\s*\+")
+
+
+# --- the story ----------------------------------------------------------------
+#
+# A Data Centre scrollytelling piece is prose, not a chart. "The Missed
+# Diagnosis: Journey of Kenya's Ebola Patient Zero" holds its whole story --
+# Buta, Ateki, Likati, Bondo, the flight to Nairobi -- in its script, as the
+# text of each scroll step, and the article that embeds it is a 21-word
+# standfirst. Only headings were ever indexed, so Will-O could not say where
+# Kenya's first Ebola patient came from (reported 2026-10-28).
+#
+# The rule is about the SHAPE of prose, never a page's field names, so every
+# scrolly and every dashboard with written paragraphs is read the same way:
+#   - <p> text in the page, and
+#   - string literals in its scripts that read as sentences: eight words or
+#     more, mostly letters, nothing that looks like code.
+# A library pasted inline (MapLibre is 1.2 MB of script) is skipped by size:
+# its strings are error messages, not journalism.
+
+_PARA = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S | re.I)
+_LITERAL = re.compile(r"'((?:[^'\\\n]|\\.){40,})'|\"((?:[^\"\\\n]|\\.){40,})\"|`((?:[^`\\]|\\.){40,})`")
+_CODEISH = re.compile(r"function\b|=>|[{};]|\bvar\(|rgba?\(|\bpx\b|document\.|window\.|"
+                      r"\$\{|\b(?:const|let|return|null|undefined)\b|https?://|\.js\b|\.css\b|"
+                      # A constant's name is a note to the developer ("set
+                      # SHARE_URL in the page"); "blob:" a code comment; the
+                      # copyright line is the footer.
+                      r"\b[A-Z]+_[A-Z_]+\b|\bblob:|©")
+LIBRARY_SCRIPT_CHARS = 150_000
+STORY_WORD_LIMIT = 8000
+
+
+def _prose(fragment: str) -> str:
+    text = fragment.replace("\\'", "'").replace('\\"', '"').replace("\\n", " ")
+    text = re.sub(r"\\(.)", r"\1", text)
+    text = html.unescape(_TAG.sub(" ", text))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _reads_as_prose(text: str) -> bool:
+    words = text.split()
+    if len(words) < 8 or _CODEISH.search(text):
+        return False
+    letters = sum(ch.isalpha() or ch.isspace() for ch in text)
+    return letters / len(text) >= 0.85
+
+
+def extract_story(cleaned: str) -> list[str]:
+    """The page's written paragraphs, in page order, from markup and script."""
+    out, seen, words = [], set(), 0
+
+    def keep(text: str) -> None:
+        nonlocal words
+        key = text.lower()
+        if key in seen or not _reads_as_prose(text) or words > STORY_WORD_LIMIT:
+            return
+        seen.add(key)
+        out.append(text)
+        words += len(text.split())
+
+    for match in _PARA.finditer(_SCRIPT.sub(" ", _STYLE.sub(" ", cleaned))):
+        keep(_prose(match.group(1)))
+    for script in _SCRIPT.finditer(cleaned):
+        body = script.group(1)
+        if len(body) > LIBRARY_SCRIPT_CHARS:
+            continue
+        for lit in _LITERAL.finditer(body):
+            keep(_prose(next(g for g in lit.groups() if g is not None)))
+    return out
 
 
 def extract_controls(cleaned: str) -> dict[str, list[str]]:
@@ -304,6 +378,7 @@ def ingest_file(path: Path, mapping: dict, ambiguous: set | None = None) -> dict
         "map_key": map_key(path),
         "title": extract_title(cleaned, path.stem.replace("_", " ")),
         "sections": extract_sections(cleaned),
+        "story": extract_story(cleaned),
         "controls": extract_controls(cleaned),
         "libraries": [name for name, pat in _LIBS.items() if pat.search(cleaned)],
         "counties": counties,

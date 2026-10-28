@@ -263,6 +263,15 @@ def dashboard_rows(record: dict) -> list[dict]:
         rows.append({**common, "chunk_kind": "figures", "ordinal": 2,
                      "text": text, "word_count": len(text.split())})
 
+    # The written story, split into passages the way an article is. A Data
+    # Centre scrolly is mostly this: "Where did Kenya's first Ebola patient
+    # come from?" is answered in the patient-zero story's steps, which were
+    # never indexed (2026-10-28; see ingest/dashboard_ingest.extract_story).
+    story = record.get("story") or []
+    for i, passage in enumerate(chunk_body(title, "\n\n".join(story))):
+        rows.append({**common, "chunk_kind": "story", "ordinal": 3 + i,
+                     "text": passage, "word_count": len(passage.split())})
+
     return rows
 
 

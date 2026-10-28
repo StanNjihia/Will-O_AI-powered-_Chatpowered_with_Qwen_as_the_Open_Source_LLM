@@ -602,6 +602,27 @@ for text, want in [
     expect(f"tools._asks_for('count_pieces', {text!r})",
            tools._asks_for("count_pieces", text), want)
 
+# --- A page's written story is read from its markup AND its script, by the
+# shape of prose, not by field names (2026-10-28: the Ebola patient-zero
+# scrolly held its whole story in script and only headings were indexed).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ingest"))
+import dashboard_ingest  # noqa: E402
+_page = """<h2>'+s.title+'</h2><h3>Nine cases, one cluster</h3>
+<p>In late August, a 40-year-old Kenyan businessman was going about his life in northern DR Congo.</p>
+<script>var STEPS=[{title:'Buta',body:'The timeline starts here, at his home in Buta, where health authorities later pieced together his route.'},
+{note:'Ateki is not in OpenStreetMap or GeoNames, so this position is approximate.'},
+{x:'function go(){ return document.querySelector(".step") + 1; }'},
+{y:'This copy is not on a public web address yet, so set SHARE_URL in the page to its address.'},
+{z:'\u00a9 2026 Willow Health Media. All rights reserved by the newsroom team.'}];</script>"""
+_story = dashboard_ingest.extract_story(_page)
+expect("story reads <p> prose", any("businessman" in s for s in _story), True)
+expect("story reads prose held in script", any("his home in Buta" in s for s in _story), True)
+expect("story keeps a reader's note", any("approximate" in s for s in _story), True)
+expect("story skips code, developer notes and the footer",
+       [s for s in _story if "querySelector" in s or "SHARE_URL" in s or "rights reserved" in s], [])
+expect("a script-built heading is not a finding",
+       dashboard_ingest.extract_sections(_page), ["Nine cases, one cluster"])
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:
