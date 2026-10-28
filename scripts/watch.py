@@ -58,6 +58,7 @@ safety net. See docs/RUNBOOK.md, "Automatic updates".
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -75,7 +76,7 @@ sys.path.insert(0, str(ROOT / "ingest"))
 
 from wp_ingest import API, api_json          # noqa: E402
 from youtube_ingest import fetch_channel_page  # noqa: E402
-from dashboard_ingest import collect_files  # noqa: E402
+from dashboard_ingest import SOURCE, collect_files, site_marker  # noqa: E402
 
 LOGS = ROOT / "logs"
 STATE = LOGS / "watch-state.json"
@@ -114,10 +115,17 @@ def dashboards_marker() -> str:
     # folder's top level missed every scrolly kept in a project folder
     # (El-Nino\index.html, Fluorosis\...): an edit there never triggered an
     # update (2026-10-28).
+    #
+    # And the website's copies, where Will-O reads them (WILLO_DASHBOARDS
+    # site or both; a server has no folders at all). A re-uploaded dashboard
+    # changes its ETag or size; a HEAD per file finds that without
+    # downloading it.
     newest = 0.0
-    for f in collect_files():
-        newest = max(newest, f.stat().st_mtime)
-    return f"{newest:.0f}"
+    if SOURCE in ("local", "both"):
+        for f in collect_files():
+            newest = max(newest, f.stat().st_mtime)
+    site = site_marker() if SOURCE in ("site", "both") else ""
+    return f"{newest:.0f}|{hashlib.sha1(site.encode()).hexdigest()[:12]}"
 
 
 def read_state() -> dict:

@@ -454,14 +454,18 @@ checks once an hour for anything newer than Will-O has:
     the three, is a change
   * videos: the channel's newest uploads (the YouTube RSS feed has returned
     404 since October 2026; the channel page replaces it)
-  * dashboards: the newest file in the Dashboards folders on this PC. A
-    dashboard has two halves: the file uploaded to the site's Data Centre
-    and embedded in a Data Centre post (an ordinary post, so the Spotlight
-    check catches it when published), and the copy here, which Will-O reads
-    the content from. Will-O pairs them by the embedded filename, or by
-    `config/dashboard_map.yaml`. A dashboard whose data is refreshed on the
-    site must be refreshed here too, or Will-O keeps answering from the old
-    copy; an edit to an older Data Centre post waits for the nightly update.
+  * dashboards: since 2026-10-28, read from the WEBSITE. Each Data Centre
+    post embeds its dashboard from /data-centre/<path>; Will-O reads that
+    copy, the one readers see, and cites the post that embeds it. The
+    watcher sends a HEAD per dashboard each hour and re-reads any whose
+    ETag, date or size changed, so a re-uploaded dashboard reaches Will-O
+    without anyone touching a folder. `WILLO_DASHBOARDS` sets the source:
+    `site` on the server, `both` (default) on the newsroom PC, where local
+    files the site does not carry are also read (drafts: never cited), and
+    `local` for the old folders-only behaviour. If an update would lose a
+    fifth or more of the citable dashboards (site down, firewall block), it
+    refuses and the previous list is kept; `--accept-drop` overrides.
+    Copies are cached in `cache/dashboards/`.
 
 That is two requests an hour to the outside world, each identified as
 "Will-O change watcher (Willow Health Media; hourly)". The newsroom chose

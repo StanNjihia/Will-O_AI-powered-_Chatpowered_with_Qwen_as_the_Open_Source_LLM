@@ -41,8 +41,12 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
+import sys
+import time
 from collections import Counter
+from urllib.parse import quote
 
 import dashboard_data
 from datetime import date
@@ -357,12 +361,17 @@ def _slug(text: str) -> str:
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", text.lower())).strip("-")
 
 
-def ingest_file(path: Path, mapping: dict, ambiguous: set | None = None) -> dict:
+def ingest_file(path: Path, mapping: dict, ambiguous: set | None = None,
+                key: str | None = None, entry: dict | None = None) -> dict:
+    """One dashboard's record. key and entry are given for a copy read from
+    the website: its /data-centre/ path, and the article that embeds it."""
     raw = path.read_text(encoding="utf-8", errors="replace")
     cleaned = strip_payload(raw)
     text = visible_text(cleaned)
 
-    entry = lookup(mapping, path, ambiguous or set())
+    if entry is None:
+        entry = lookup(mapping, path, ambiguous or set())
+    key = key or map_key(path)
     counties = [c for c in COUNTIES if re.search(rf"\b{re.escape(c)}\b", text)]
 
     record = {
@@ -371,11 +380,11 @@ def ingest_file(path: Path, mapping: dict, ambiguous: set | None = None) -> dict
         # all of them failed the index build on a UNIQUE constraint. That is
         # the good outcome -- the previous behaviour was to silently keep one
         # and drop the rest.
-        "id": "dashboard-" + _slug(map_key(path).rsplit(".", 1)[0]),
+        "id": "dashboard-" + _slug(key.rsplit(".", 1)[0]),
         "type": "dashboard",
         "file": str(path),
         "filename": path.name,
-        "map_key": map_key(path),
+        "map_key": key,
         "title": extract_title(cleaned, path.stem.replace("_", " ")),
         "sections": extract_sections(cleaned),
         "story": extract_story(cleaned),
@@ -565,6 +574,9 @@ _DATE_PREFIX = re.compile(r"^\d{1,2}(?:st|nd|rd|th)\s+[a-z]+\s*-\s*", re.IGNOREC
 
 
 def _match_name(filename: str) -> str:
+    # An embed may carry its folder ("El-Nino/El Nino.html"); a file on disk
+    # is matched by its name.
+    filename = filename.replace("\\", "/").rsplit("/", 1)[-1]
     stem = filename.rsplit(".", 1)[0].strip()
     stem = _WP_COPY.sub("", stem)
     stem = _DATE_PREFIX.sub("", stem)
@@ -598,14 +610,151 @@ def embedded_in_articles() -> dict[str, dict]:
     return found
 
 
+# --- the website as the source ---------------------------------------------
+#
+# Will-O is going on a server, and the Dashboards folders exist only on the
+# newsroom PC. On the server those folders are absent, and an update would
+# have written an empty dashboard list and dropped the whole Data Centre from
+# the index. The website already serves every dashboard readers can see, at
+# /data-centre/<path>, and each Data Centre post names the one it embeds
+# (wp_ingest.extract_dashboards). So the site is read directly:
+#
+#   WILLO_DASHBOARDS=site   the server: what the posts embed, nothing else
+#   WILLO_DASHBOARDS=local  the folders on this PC only (the old behaviour)
+#   WILLO_DASHBOARDS=both   default: the site, plus local files the site does
+#                           not carry (drafts, never cited)
+#
+# Each file is kept in cache/dashboards with its ETag and Last-Modified, and
+# asked for again conditionally: an unchanged dashboard costs a 304, not
+# megabytes, which matters on a host whose firewall has blocked the office
+# before.
+SOURCE = os.environ.get("WILLO_DASHBOARDS", "both").strip().lower()
+DATA_CENTRE = "https://willowhealthmedia.org/data-centre/"
+SITE_CACHE = ROOT / "cache" / "dashboards"
+FETCH_PAUSE = 1.0
+
+# Refuse to replace the dashboard list with one that has lost this share of
+# its citable dashboards: a blocked or unreachable site must not empty the
+# Data Centre. update.py then keeps the previous list.
+DROP_LIMIT = 0.8
+
+
+def site_embeds() -> dict[str, dict]:
+    """/data-centre/ path -> the earliest published article embedding it."""
+    found: dict[str, dict] = {}
+    if not ARTICLES.exists():
+        return found
+    for line in ARTICLES.read_text(encoding="utf-8").splitlines():
+        try:
+            art = json.loads(line)
+        except ValueError:
+            continue
+        for path in art.get("dashboards") or []:
+            here = {"url": art.get("url"), "article_title": art.get("title"),
+                    "published": (art.get("published") or "")[:10],
+                    "source": "read from the website"}
+            if not here["url"]:
+                continue
+            key = path.lower()
+            if key not in found or here["published"] < found[key]["published"]:
+                found[key] = {**here, "path": path}
+    return found
+
+
+def _session():
+    from wp_ingest import SESSION          # here: wp_ingest is only needed online
+    return SESSION
+
+
+def fetch_site(path: str) -> Path | None:
+    """The website's copy of one dashboard, refreshed only if it changed."""
+    local = SITE_CACHE / path
+    meta_path = local.parent / (local.name + ".meta.json")
+    meta = {}
+    if meta_path.exists():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except ValueError:
+            meta = {}
+    headers = {}
+    if local.exists():
+        if meta.get("etag"):
+            headers["If-None-Match"] = meta["etag"]
+        if meta.get("last_modified"):
+            headers["If-Modified-Since"] = meta["last_modified"]
+    try:
+        r = _session().get(DATA_CENTRE + quote(path), headers=headers, timeout=60)
+    except Exception as exc:                 # network trouble: keep the last copy
+        print(f"  could not fetch {path}: {exc.__class__.__name__}")
+        return local if local.exists() else None
+    finally:
+        time.sleep(FETCH_PAUSE)
+    if r.status_code == 304 and local.exists():
+        return local
+    if r.status_code != 200 or "html" not in r.headers.get("Content-Type", "html"):
+        print(f"  {path}: HTTP {r.status_code}"
+              + (" (kept the last copy)" if local.exists() else ""))
+        return local if local.exists() else None
+    local.parent.mkdir(parents=True, exist_ok=True)
+    local.write_bytes(r.content)
+    meta_path.write_text(json.dumps({
+        "etag": r.headers.get("ETag"), "last_modified": r.headers.get("Last-Modified"),
+        "bytes": len(r.content)}), encoding="utf-8")
+    return local
+
+
+def site_marker(embeds: dict[str, dict] | None = None) -> str:
+    """What changes when a dashboard on the site changes: each file's ETag,
+    date and size, from HEAD requests only. Used by scripts/watch.py."""
+    parts = []
+    for item in (embeds or site_embeds()).values():
+        try:
+            r = _session().head(DATA_CENTRE + quote(item["path"]), timeout=30,
+                                allow_redirects=True)
+            parts.append("|".join([item["path"], r.headers.get("ETag", ""),
+                                   r.headers.get("Last-Modified", ""),
+                                   r.headers.get("Content-Length", "")]))
+        except Exception:
+            parts.append(item["path"] + "|unreachable")
+        time.sleep(FETCH_PAUSE / 2)
+    return "\n".join(sorted(parts))
+
+
+def _previous_citable() -> int:
+    if not OUT.exists():
+        return 0
+    n = 0
+    for line in OUT.read_text(encoding="utf-8").splitlines():
+        try:
+            n += bool(json.loads(line).get("citable"))
+        except ValueError:
+            continue
+    return n
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft-map", action="store_true",
                     help="propose config/dashboard_map.yaml and exit")
+    ap.add_argument("--accept-drop", action="store_true",
+                    help="write the list even if many citable dashboards disappeared")
     args = ap.parse_args()
+    if SOURCE not in ("site", "local", "both"):
+        sys.exit(f"WILLO_DASHBOARDS must be site, local or both, not {SOURCE!r}")
 
-    files = collect_files()
-    print(f"Found {len(files)} dashboards")
+    files = collect_files() if SOURCE in ("local", "both") else []
+    print(f"Found {len(files)} dashboards in the local folders"
+          + ("" if SOURCE != "site" else " (not read: WILLO_DASHBOARDS=site)"))
+
+    site: list[tuple[str, Path, dict]] = []
+    if SOURCE in ("site", "both") and not args.draft_map:
+        embeds = site_embeds()
+        print(f"Reading {len(embeds)} dashboards from the website's Data Centre")
+        for item in embeds.values():
+            copy = fetch_site(item["path"])
+            if copy:
+                site.append((item["path"], copy, item))
+        print(f"  {len(site)} of {len(embeds)} read")
 
     if args.draft_map:
         draft_map(files)
@@ -659,7 +808,34 @@ def main() -> None:
             print(f"      map:     {mapped}")
             print(f"      website: {embedded}")
 
+    # The website's copy wins: it is what readers see, under the article that
+    # embeds it. A local file is set aside when the site carries the same
+    # dashboard, or when the site embeds a different one in the article the
+    # local file is mapped to -- the map was then guessing, and the site is
+    # the authority (US_Healthcare_Investments_in_Kenya.html was mapped to the
+    # PHC funds article, which embeds Kenya_Healthcare_PHC_Dashboard).
+    if site:
+        site_names = {_match_name(p) for p, _, _ in site}
+        site_urls = {e["url"].rstrip("/") for _, _, e in site}
+        kept = []
+        for p in files:
+            url = (lookup(mapping, p, ambiguous).get("url") or "").rstrip("/")
+            if _match_name(p.name) in site_names or (url and url in site_urls):
+                continue
+            kept.append(p)
+        print(f"  {len(files) - len(kept)} local file(s) set aside for the website's copy")
+        files = kept
+
     records = [ingest_file(p, mapping, ambiguous) for p in files]
+    records += [ingest_file(copy, mapping, key="site/" + path, entry=entry)
+                for path, copy, entry in site]
+
+    citable_now = sum(r["citable"] for r in records)
+    before = _previous_citable()
+    if before >= 5 and citable_now < before * DROP_LIMIT and not args.accept_drop:
+        sys.exit(f"REFUSED: only {citable_now} citable dashboards, down from {before}. "
+                 f"Is the website reachable? The previous list is kept. "
+                 f"Run with --accept-drop if the drop is real.")
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8") as fh:

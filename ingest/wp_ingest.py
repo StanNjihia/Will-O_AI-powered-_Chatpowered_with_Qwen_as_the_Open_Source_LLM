@@ -257,9 +257,16 @@ def extract_videos(raw_html, body):
 # A Data Centre dashboard embedded in a post. Willow hosts every dashboard at
 # /data-centre/<file>.html and drops it into the article as an iframe, so the
 # filename in that src is the SAME filename as the dashboard on disk.
+#
+# The path below /data-centre/ is kept whole, folders and apostrophes
+# included. A bare filename missed 8 of 32 citable dashboards (2026-10-28):
+# El Nino is /data-centre/El-Nino/El Nino.html, SHIF is
+# /data-centre/shif_dashboard/..., and "Ebola's_History_and_Timeline.html"
+# stopped at its apostrophe. The quote that opens the attribute is the one
+# that ends it, so an apostrophe inside a double-quoted src is part of it.
 _DASHBOARD_EMBED = re.compile(
-    r"""(?:src|href)=["'](?:https?://(?:www\.)?willowhealthmedia\.org)?"""
-    r"""/data-centre/([^"'?#/]+\.html)""", re.IGNORECASE)
+    r"""(?:src|href)=(["'])(?:https?://(?:www\.)?willowhealthmedia\.org)?"""
+    r"""/data-centre/((?:(?!\1)[^?#<>])+?\.html)""", re.IGNORECASE)
 
 
 def extract_dashboards(raw_html):
@@ -277,7 +284,7 @@ def extract_dashboards(raw_html):
         # Decoded twice over: HTML entities, then URL escapes. Several of the
         # older dashboards have spaces in their names ("5th May - Teenage..."),
         # which arrive as %20 and would otherwise never match the file.
-        name = unquote(html.unescape(match.group(1)))
+        name = unquote(html.unescape(match.group(2)))
         if name.lower() not in seen:
             seen.add(name.lower())
             out.append(name)
