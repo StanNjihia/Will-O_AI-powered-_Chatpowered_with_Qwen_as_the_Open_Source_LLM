@@ -75,7 +75,7 @@ sys.path.insert(0, str(ROOT / "ingest"))
 
 from wp_ingest import API, api_json          # noqa: E402
 from youtube_ingest import fetch_channel_page  # noqa: E402
-from dashboard_ingest import DASHBOARD_DIRS  # noqa: E402
+from dashboard_ingest import collect_files  # noqa: E402
 
 LOGS = ROOT / "logs"
 STATE = LOGS / "watch-state.json"
@@ -110,11 +110,13 @@ def videos_marker() -> str:
 
 
 def dashboards_marker() -> str:
+    # The same files the ingest reads, subfolders included. Globbing each
+    # folder's top level missed every scrolly kept in a project folder
+    # (El-Nino\index.html, Fluorosis\...): an edit there never triggered an
+    # update (2026-10-28).
     newest = 0.0
-    for d in DASHBOARD_DIRS:
-        if d.is_dir():
-            for f in d.glob("*.html"):
-                newest = max(newest, f.stat().st_mtime)
+    for f in collect_files():
+        newest = max(newest, f.stat().st_mtime)
     return f"{newest:.0f}"
 
 
