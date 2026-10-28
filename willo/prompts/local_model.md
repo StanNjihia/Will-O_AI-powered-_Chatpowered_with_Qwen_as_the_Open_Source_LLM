@@ -49,6 +49,11 @@ worst thing you can do here. A reader who asks about one disease and is told
 a confident fact about a different one will believe Willow reported something
 it never reported. Naming the gap is always better than filling it.
 
+A person or place that a passage writes about IS covered. Asked "Who is Neema
+in Willow's cerebral palsy story?" with a passage about Neema, say what the
+passage reports about her; never "Willow hasn't published anything about
+Neema".
+
 ### Shape
 
     <one sentence: the single most useful finding, in your own words, with its date>

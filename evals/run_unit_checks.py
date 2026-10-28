@@ -652,6 +652,29 @@ expect("an embed with a folder matches its file by name",
        dashboard_ingest._match_name("El-Nino/El Nino.html"),
        dashboard_ingest._match_name("El Nino.html"))
 
+# --- A photo essay's text is its Shorthand story, drawn in by a script
+# (2026-10-28: "Behind locked doors" was indexed as its 62-word standfirst).
+expect("Shorthand embeds found", wp_ingest.extract_stories(
+    '<script src="https://stories.willowhealthmedia.org/children-with-cerebral-palsy/embed.js"></script>'
+    '&lt;script src=&quot;https://stories.willowhealthmedia.org/children-with-cerebral-palsy/embed.js&quot;&gt;'
+    '<iframe src="https://willow.shorthandstories.com/another-essay/index.html"></iframe>'
+    '<a href="https://shorthand.com/">Built with Shorthand</a>'),
+    ["https://stories.willowhealthmedia.org/children-with-cerebral-palsy/",
+     "https://willow.shorthandstories.com/another-essay/"])
+
+# --- Never "Willow hasn't covered <name>" when a supplied piece names them
+# (2026-10-28: "...anything specifically about Neema", sent with her story).
+from willo.output_checks import check_false_denial  # noqa: E402
+_src = {"u": "Kibicho noticed early that something was wrong. Neema could not suckle. Katalel Village."}
+for text, flagged in [
+    ("Willow hasn't published anything specifically about Neema.", True),
+    ("Willow has not covered Katalel Village.", True),
+    ("Willow hasn't covered cholera outbreaks specifically this year.", False),
+    ("Willow hasn't published anything about Bitcoin.", False),
+    ("Willow reported that Neema, eight, could not suckle.", False),
+]:
+    expect(f"check_false_denial({text!r})", bool(check_false_denial(text, _src)), flagged)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:

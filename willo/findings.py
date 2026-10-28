@@ -110,6 +110,13 @@ def key_sentence(url: str, question: str = "") -> str | None:
     for t in terms:
         df = sum(1 for s in lowered if re.search(rf"\b{re.escape(t)}", s))
         weight[t] = math.log(1 + len(sentences) / (1 + df)) if df else 0.0
+    # A word the headline already carries is the piece's theme, not what the
+    # reader is asking: "Who is Neema in Willow's cerebral palsy story?" was
+    # answered with the essay's definition of cerebral palsy, which matched
+    # two theme words, over the sentences about Neema (2026-10-28).
+    for t in terms:
+        if title and re.search(rf"\b{re.escape(t)}", title.lower()):
+            weight[t] *= 0.3
     best, best_score = None, 0.0
     for i, s in enumerate(sentences):
         words = s.split()

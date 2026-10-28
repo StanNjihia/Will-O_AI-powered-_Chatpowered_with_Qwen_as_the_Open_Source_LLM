@@ -291,6 +291,73 @@ def extract_dashboards(raw_html):
     return out
 
 
+# A Shorthand story drawn into a post: the embed script
+# (stories.willowhealthmedia.org/<story>/embed.js), an iframe, or a link to
+# it. Kept as the story's own address.
+_STORY_EMBED = re.compile(
+    r"""https?://((?:stories\.willowhealthmedia\.org|[a-z0-9-]+\.shorthandstories\.com)"""
+    r"""/[^/"'\s?#<>]+)/""", re.IGNORECASE)
+STORY_CACHE = ROOT / "cache" / "stories"
+
+
+def extract_stories(raw_html):
+    """Addresses of the Shorthand stories this post draws in."""
+    seen, out = set(), []
+    for match in _STORY_EMBED.finditer(html.unescape(raw_html or "")):
+        url = f"https://{match.group(1)}/"
+        if url.lower() not in seen:
+            seen.add(url.lower())
+            out.append(url)
+    return out
+
+
+def _story_text(url):
+    """The story's prose, read like a Data Centre page (dashboard_ingest's
+    extract_story: markup and script, by the shape of prose). Cached, and
+    asked for again only if the story changed."""
+    from dashboard_ingest import extract_story, strip_payload
+
+    name = re.sub(r"[^a-z0-9]+", "-", url.split("://", 1)[-1].lower()).strip("-")
+    local = STORY_CACHE / f"{name}.html"
+    meta_path = STORY_CACHE / f"{name}.meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+    headers = {"If-Modified-Since": meta["last_modified"]} if local.exists() and meta.get("last_modified") else {}
+    try:
+        r = SESSION.get(url, headers=headers, timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        print(f"  story {url}: {exc.__class__.__name__}", file=sys.stderr)
+        r = None
+    if r is not None and r.status_code == 200:
+        STORY_CACHE.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(r.content)
+        meta_path.write_text(json.dumps({"last_modified": r.headers.get("Last-Modified")}),
+                             encoding="utf-8")
+    elif r is not None and r.status_code != 304:
+        print(f"  story {url}: HTTP {r.status_code}", file=sys.stderr)
+    if not local.exists():
+        return ""
+    raw = local.read_text(encoding="utf-8", errors="replace")
+    return "\n\n".join(extract_story(strip_payload(raw)))
+
+
+def read_stories(records):
+    """Add each embedded story's text to the post that carries it, so the
+    essay is searched, quoted and cited as the Willow post readers open."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    read = 0
+    for rec in records:
+        if not rec.get("stories"):
+            continue
+        texts = [t for t in (_story_text(u) for u in rec["stories"]) if t]
+        time.sleep(0.5)
+        if not texts:
+            continue
+        rec["body"] = "\n\n".join([rec["body"], *texts]).strip()
+        rec["word_count"] = len(rec["body"].split())
+        read += 1
+    return read
+
+
 def harvest(post_type, categories, tags, since=None):
     page, records = 1, []
     while True:
@@ -320,10 +387,12 @@ def harvest(post_type, categories, tags, since=None):
                 else:
                     beats.append(term["name"])
 
-            # 32 posts are photo essays: a standfirst plus untitled images, with
-            # no captions and no alt text anywhere in the DOM. There is no body
-            # to recover. Flagging them keeps Will-O from being asked to
-            # summarise an article that is, legitimately, 40 words long.
+            # Photo essays: in WordPress, a standfirst and nothing else. The
+            # essay itself -- text, photographs, captions -- is a Shorthand
+            # story on stories.willowhealthmedia.org that a script draws into
+            # the page, so it is in neither the post content nor the page's
+            # markup. read_stories() below fetches it (2026-10-28: "Behind
+            # locked doors" went from 62 words to 1,400).
             is_photo_essay = "Photo Essays" in beats
             media = embedded.get("wp:featuredmedia", [{}])
             image = media[0].get("source_url") if media and isinstance(media[0], dict) else None
@@ -348,6 +417,7 @@ def harvest(post_type, categories, tags, since=None):
                 "links": extract_links(body_html),
                 "videos": extract_videos(body_html, body),
                 "dashboards": extract_dashboards(body_html),
+                "stories": extract_stories(body_html),
                 "video_led": bool(set(beats) & VIDEO_LED_BEATS),
                 "image": image,
             })
@@ -379,6 +449,11 @@ def main():
     records = [r for r in records if not (r["type"] == "pages" and r["slug"] in NAV_PAGE_SLUGS)]
     print(f"Dropped {len(dropped)} navigational pages")
 
+    with_story = [r for r in records if r.get("stories")]
+    if with_story:
+        print(f"Reading {len(with_story)} embedded Shorthand stories...")
+        print(f"  {read_stories(records)} read")
+
     # Incremental runs merge into whatever is already on disk, keyed by id.
     existing = {}
     if args.since and OUT.exists():
@@ -404,7 +479,9 @@ def main():
 
     print()
     print(f"Wrote {len(final)} documents ({words:,} words) to {OUT}")
-    print(f"  {len(photo)} photo essays (standfirst only, by design)")
+    short = [r for r in photo if r["word_count"] < 100]
+    print(f"  {len(photo)} photo essays, {len(photo) - len(short)} with their "
+          f"Shorthand story read" + (f"; {len(short)} still standfirst only" if short else ""))
     if thin:
         print(f"  {len(thin)} non-photo documents under 50 words -- inspect these:")
         for r in thin[:12]:

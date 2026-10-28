@@ -524,3 +524,18 @@
   ask: What is the story on nurses migration in Kenya?
   matches: ['nurse']
   not_matches: ['(?i)ebola']
+
+- id: photo-essay-text-is-read
+  reported: 2026-10-28
+  why: 'photo essays were indexed as their standfirst; the essay is a Shorthand story drawn in by script'
+  ask: What does nutritionist Rhoda Tanui say about children with cerebral palsy?
+  matches: ['swallow|meal|food']
+  first_link: behind-locked-doors-the-hidden-struggles-of-children-with-cerebral-palsy
+
+- id: named-person-is-covered
+  reported: 2026-10-28
+  why: '"Willow hasn''t published anything specifically about Neema", sent with the passage about her'
+  ask: Who is Neema in Willow's cerebral palsy story?
+  matches: ['Neema']
+  not_matches: ['(?i)(hasn.t|has not) (published|covered|reported)']
+  first_link: behind-locked-doors-the-hidden-struggles-of-children-with-cerebral-palsy

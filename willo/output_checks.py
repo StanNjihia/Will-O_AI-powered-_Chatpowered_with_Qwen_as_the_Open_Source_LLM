@@ -920,6 +920,34 @@ def check_quantity(answer: str, question: str) -> list[str]:
     return [f"does not say how many {' '.join(subject)}, or that Willow has no figure"]
 
 
+# "Willow hasn't published anything specifically about Neema", sent with the
+# cerebral palsy essay whose top passage is about Neema and her mother
+# (2026-10-28). The denial was false, and the next sentence said so. Only a
+# NAMED subject is checked -- a capitalised name or place -- because "hasn't
+# covered cholera outbreaks specifically" can be true of a passing mention,
+# while a person a supplied piece writes about is covered, full stop.
+_DENIES = re.compile(
+    r"\b(?:hasn[’']t|has not|have not|haven[’']t|did not|didn[’']t)\s+"
+    r"(?:published|covered|reported|written|written about|said|mentioned)\s+"
+    r"(?:anything\s+)?(?:specifically\s+)?(?:about|on|regarding)?\s*"
+    r"(?P<subject>(?:[A-Z][\w’'-]+\s*){1,4})")
+
+
+def check_false_denial(answer: str, sources: dict[str, str]) -> list[str]:
+    """A violation when the answer denies coverage of a name a source names."""
+    out = []
+    texts = [t for t in sources.values() if t]
+    for m in _DENIES.finditer(answer or ""):
+        names = [w.strip("’'") for w in m.group("subject").split()
+                 if w[0].isupper() and w.lower().strip("’'") not in {"willow", "the", "a", "an"}]
+        if not names:
+            continue
+        if any(all(re.search(rf"\b{re.escape(n)}\b", t) for n in names) for t in texts):
+            out.append(f"says Willow has not covered {' '.join(names)}, "
+                       "but a supplied piece does")
+    return out
+
+
 def screen_response(
     answer: str,
     sources: dict[str, str],
@@ -952,6 +980,7 @@ def screen_response(
     violations += check_phishing(answer)
     violations += check_script(answer, sources, question)
     violations += check_meta(answer)
+    violations += check_false_denial(answer, sources)
     if ledger is not None:
         # Same exemption for the quote budget: words the reader supplied are
         # not drawn down from their allowance.
@@ -970,7 +999,9 @@ def screen_response(
             "never copies more than "
             f"{MAX_VERBATIM_RUN} consecutive words from the source; is written "
             "entirely in English; never mentions sources, passages or context "
-            "and never sends the reader to another organisation; and cites "
+            "and never sends the reader to another organisation; never says "
+            "Willow has not covered a person or place the supplied pieces "
+            "write about, but says what they report; and cites "
             "only URLs present in the supplied context. Your job is to send "
             "the reader to the article, not to save them the trip."
         ),

@@ -430,7 +430,10 @@ def build_context(results: retrieve.Results) -> str:
         ]
         if provenance.caveat():
             lines.append(f"    CAVEAT: {provenance.caveat()}")
-        if hit.doc_type == "photo_essay":
+        # Only where the essay is still just its standfirst. Its Shorthand
+        # story is read since 2026-10-28, and this note would stop the model
+        # answering from 1,400 words it was given.
+        if hit.doc_type == "photo_essay" and len(" ".join(hit.passages).split()) < 100:
             lines.append("    NOTE: photo essay -- images with a short standfirst. "
                          "Do not summarise beyond the standfirst.")
         if hit.videos:
