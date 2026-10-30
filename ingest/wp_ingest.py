@@ -358,12 +358,12 @@ def read_stories(records):
     return read
 
 
-def harvest(post_type, categories, tags, since=None):
+def harvest(post_type, categories, tags, since=None, since_field="modified_after"):
     page, records = 1, []
     while True:
         params = dict(per_page=PER_PAGE, page=page, status="publish", _embed="1")
         if since:
-            params["modified_after"] = since
+            params[since_field] = since
         r = get(f"{API}/{post_type}", **params)
         if r.status_code != 200:
             break
@@ -444,6 +444,15 @@ def main():
     for post_type in args.types.split(","):
         print(f"Harvesting {post_type}...")
         records.extend(harvest(post_type.strip(), categories, tags, args.since))
+        if args.since:
+            # And everything PUBLISHED since then. A scheduled story keeps
+            # the date it was last edited: "When memory fades" was saved on
+            # 11 October and went live on 29 October, so "modified since"
+            # never returned it and Will-O missed it (2026-10-30).
+            have = {r["id"] for r in records}
+            records.extend(r for r in harvest(post_type.strip(), categories, tags,
+                                              args.since, since_field="after")
+                           if r["id"] not in have)
 
     dropped = [r for r in records if r["type"] == "pages" and r["slug"] in NAV_PAGE_SLUGS]
     records = [r for r in records if not (r["type"] == "pages" and r["slug"] in NAV_PAGE_SLUGS)]
