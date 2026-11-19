@@ -539,3 +539,10 @@
   matches: ['Neema']
   not_matches: ['(?i)(hasn.t|has not) (published|covered|reported)']
   first_link: behind-locked-doors-the-hidden-struggles-of-children-with-cerebral-palsy
+- id: headline-rewording-is-supported
+  reported: 2026-11-19
+  why: 'the newest profile''s suggested question was withheld twice, held for "transition, efficient" rewording its headline'
+  ask: "What has Willow published about Dr Eliud Mwangi: From counting HIV deaths daily to making every health shilling count?"
+  kind: generated
+  matches: ['(?i)Mwangi']
+  first_link: dr-eliud-mwangi-from-counting-hiv-deaths-daily

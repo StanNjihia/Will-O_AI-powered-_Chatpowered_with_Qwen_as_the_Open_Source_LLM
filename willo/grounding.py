@@ -76,6 +76,11 @@ anything said about a named person or organisation.
 You are given the words in the sentence that the article does not contain.
 Those are the most likely problems, but judge the sentence as a whole.
 
+The HEADLINE is part of the article. A sentence that says in other words
+what the headline says is supported: for a headline "From counting HIV
+deaths daily to making every health shilling count", "moved from tracking
+deaths to spending health money efficiently" is supported.
+
 Answer "supported" or "unsupported". If unsupported, copy the exact words
 from the sentence that the article does not back up."""
 
@@ -378,6 +383,15 @@ _PARAPHRASES = [
     # Articles write "Dr Wawire"; answers say "a doctor".
     {"doctor", "doctors", "dr", "physician", "clinician", "specialist", "expert"},
     {"recommend", "recommendation", "advice", "advise", "guidance", "guideline"},
+    # Where a piece or a person puts the weight. "focusing on efficient
+    # health spending" for an article whose subject "prioritises" and
+    # "emphasises" it was held (Eliud Mwangi profile, 2026-11-19).
+    # Inflections listed: the stemmer makes "focus" "focu" but "focusing" "focus".
+    {"focus", "focuses", "focused", "focusing", "emphasis", "emphasise", "emphasize", "prioritise", "prioritize",
+     "priority", "highlight", "underline"},
+    # "ensuring every health shilling is used" for "making every health
+    # shilling count" (2026-11-19).
+    {"ensure", "ensures", "ensured", "ensuring", "make", "makes", "making"},
 ]
 _PARAPHRASE_OF = {}
 for _group in _PARAPHRASES:
@@ -388,6 +402,32 @@ for _group in _PARAPHRASES:
 def _paraphrased(word: str, excerpt_stems: set[str]) -> bool:
     """Whether a synonym of `word` appears in the excerpt the claim rests on."""
     return bool(_PARAPHRASE_OF.get(_stem(word), set()) & excerpt_stems)
+
+
+VARIANT_ROOT = 5
+
+
+def _word_form(word: str, text: str) -> bool:
+    """Whether `word` is another form of a word the text uses: "trustworthy"
+    for "can be trusted", which the stemmer keeps apart and the judge ruled
+    invented (2026-11-19). The shared root must open both words and be at
+    least five letters, so "insured" never excuses "uninsured"."""
+    w = word.lower()
+    if len(w) < VARIANT_ROOT:
+        return False
+    for t in set(re.findall(r"[a-z]{%d,}" % VARIANT_ROOT, (text or "").lower())):
+        # The shorter word's stem opens the longer word, and what follows is
+        # an ordinary ending: "trust|worthy", "manag|er", never "posit|ive".
+        for short, long in ((t, w), (w, t)):
+            root = _stem(short)
+            if len(root) >= VARIANT_ROOT and long.startswith(root) \
+                    and long[len(root):] in _ENDINGS:
+                return True
+    return False
+
+
+_ENDINGS = frozenset("""e s es ed d ing er ers ly worthy ness ment ments able
+ably ful fully ity""".split()) | {""}
 
 
 # One word in the answer for a PHRASE in the article, which the word list
@@ -401,10 +441,31 @@ _NO_EFFECT = (r"\b(?:do|does|did|will|would|can|could)(?:\s+not|n't)\s+(?:help|w
 _WORSE = r"\b(?:get|gets|getting|got|gotten|become|becomes|becoming|became|grow|grows)\s+worse\b"
 # "oseltamivir works best within the first day or two" -> "most effective".
 _WORKS = r"\bwork(?:s|ed)?\s+(?:best|well|better)\b|\b(?:is|are|was|were)\s+effective\b"
+# "making every health shilling count" -> "efficient health spending"
+# (Eliud Mwangi profile headline, 2026-11-19).
+_COUNTS = (r"\bevery\s+(?:\w+\s+)?(?:shilling|coin|cent|dollar|penny)s?\s+counts?\b"
+           r"|\bvalue\s+for\s+money\b|\b(?:cut|cutting|reduce|reducing)\s+waste\b")
 _PHRASE_PARAPHRASES = {
+    "efficient": _COUNTS, "efficiently": _COUNTS, "efficiency": _COUNTS,
     "ineffective": _NO_EFFECT, "useless": _NO_EFFECT, "effective": _WORKS,
     "worsen": _WORSE, "worsens": _WORSE, "worsened": _WORSE, "worsening": _WORSE,
 }
+
+
+# A headline built as an arc, "From counting HIV deaths daily to making every
+# health shilling count", states a change. A sentence retelling it ("shifted
+# from counting deaths to focusing on spending") adds nothing, but the 8B
+# judge ruled the change words invented twice running (2026-11-19). Excused by
+# code, and only when the cited headline has the arc.
+_ARC_HEADLINE = re.compile(r"\bfrom\b.+\bto\b", re.I)
+_ARC_WORDS = frozenset("""shift shifts shifted shifting transition transitions
+transitioned transitioning move moves moved moving turn turns turned turning
+journey evolve evolved evolving pivot pivoted focus focuses focused focusing""".split())
+
+
+def _arc_word(word: str, headline: str) -> bool:
+    """Whether `word` only retells the from-to change its headline states."""
+    return bool(headline and _ARC_HEADLINE.search(headline)) and word.lower() in _ARC_WORDS
 
 
 def _phrased(word: str, text: str) -> bool:
@@ -930,14 +991,24 @@ def check(answer: str, sources: dict[str, str], question: str = "",
         # capped, so the sentence holding the synonym could rank fifth and be
         # left out: "the difficulty in distinguishing flu from COVID-19" kept
         # missing "symptoms alone cannot tell them apart" (2026-10-13).
-        nearby = " ".join(_related_sentences(text, article))
+        # The cited piece's headline counts as what it says: given to the
+        # judge by name, and read here for synonyms and phrases. It sits
+        # glued to the top of a chunk, so it rarely ranks among the closest
+        # sentences, and a draft rewording it ("transition", "efficient" for
+        # "From counting HIV deaths daily to making every health shilling
+        # count") was held twice and the reader got a quote (2026-11-19).
+        headline = (retrieve.title_for(url) or "") if url else ""
+        nearby = " ".join(_related_sentences(text, article)) + " " + headline
         excerpt_stems = {_stem(w) for w in
                          _words.tokens(excerpt + " " + nearby)}
         suspects = [w for w in suspects if not (_paraphrased(w, excerpt_stems)
-                                                or _phrased(w, excerpt + " " + nearby))]
+                                                or _phrased(w, excerpt + " " + nearby)
+                                                or _arc_word(w, headline)
+                                                or _word_form(w, article + " " + headline))]
         if not suspects:
             continue
-        user = (f"ARTICLE EXCERPT (the sentences closest to the claim):\n{excerpt}\n\n"
+        user = ((f"HEADLINE OF THE CITED ARTICLE: {headline}\n\n" if headline else "")
+                + f"ARTICLE EXCERPT (the sentences closest to the claim):\n{excerpt}\n\n"
                 f"READER'S QUESTION: {question}\n\n"
                 f"SENTENCE: {text}\n\n"
                 f"WORDS IN THE SENTENCE NOT FOUND IN THE CITED ARTICLE: "

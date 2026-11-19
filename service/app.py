@@ -928,8 +928,14 @@ def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
         if payload.progress_id:
             _clear_progress(payload.progress_id)
 
-    with _state_lock:
-        _answers[result.kind] += 1
+    # The watcher's cache-warming questions are not a reader's, and not
+    # counted toward /health's withheld rate: it asks the same three newest
+    # headlines after every update, so one hard headline counted again each
+    # time and set "degraded" with no reader affected (13 of 36, 2026-11-19).
+    warming = request.headers.get("X-Willo-Warm") == "1"
+    if not warming:
+        with _state_lock:
+            _answers[result.kind] += 1
     # The slot was claimed at admission. Crisis and refusal answers never
     # reached the model, so they are handed back.
     if claimed_daily and result.kind in {"crisis", "refusal"}:

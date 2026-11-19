@@ -136,7 +136,8 @@ _EXPLAIN = ("The reader asked about the piece above. In one or two sentences, at
 
 
 def _one_piece(session, question: str, results: retrieve.Results, top,
-               ask: str, max_words: int, again: str) -> tuple[str, str] | None:
+               ask: str, max_words: int, again: str,
+               held: list[str] | None = None) -> tuple[str, str] | None:
     """(answer and link, the piece's URL) written from ONE piece, or None.
 
     The model is shown that piece alone and the draft is held to every
@@ -164,6 +165,10 @@ def _one_piece(session, question: str, results: retrieve.Results, top,
             log.info("one-piece answer written in the model's words (attempt %d)", attempt + 1)
             return draft, top.url
         log.info("one-piece answer held: %s", check.violations)
+        # Why the draft was held, for the caller's log: a withheld answer
+        # used to reach the event log with no reason (2026-11-19).
+        if held is not None:
+            held[:] = list(check.violations)
         # One rewrite whatever the failure, told both rules.
         user_turn += "\n\n" + check.repair_instruction + " " + again
     return None
@@ -200,8 +205,8 @@ def named_piece(question: str) -> str | None:
 
 
 def explain(session, question: str, title: str, results: retrieve.Results
-            ) -> tuple[str, list[str], dict[str, str], str] | None:
-    """(text, citations, titles, kind) for a question about one named piece,
+            ) -> tuple[str, list[str], dict[str, str], str, list[str]] | None:
+    """(text, citations, titles, kind, violations) for a question about one named piece,
     written from that piece alone; Willow's quoted sentence if the model's
     finding cannot pass; None when the piece cannot be found."""
     hit = next((h for h in results.hits if h.title == title), None)
@@ -212,17 +217,18 @@ def explain(session, question: str, title: str, results: retrieve.Results
             return None
         results = found
     results = dataclasses.replace(results, hits=[hit] + [h for h in results.hits if h is not hit])
+    held: list[str] = []
     done = _one_piece(session, question, results, hit, _EXPLAIN, max_words=70,
-                      again="Keep to what this piece found, in your own words.")
+                      again="Keep to what this piece found, in your own words.", held=held)
     related = [u for u in results.ordered_urls() if u != hit.url]
     if done:
         draft, url = done
-        return draft, [url] + related, results.titles(), "generated"
+        return draft, [url] + related, results.titles(), "generated", []
     one = dataclasses.replace(results, hits=[hit])
     body, sentence = findings.fallback_text(one, question)
     if sentence and not session.ledger.would_exceed(body, one.sources()):
         session.ledger.record(body, one.sources())
-        return body, [hit.url] + related, results.titles(), "withheld"
+        return body, [hit.url] + related, results.titles(), "withheld", held
     return None
 
 

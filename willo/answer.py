@@ -1448,9 +1448,10 @@ class Session:
         if piece:
             done = summary.explain(self, question, piece, results)
             if done:
-                text, citations, titles, kind = done
+                text, citations, titles, kind, held = done
                 return Answer(text=text, kind=kind, intent=screening.intent.value,
-                              citations=citations, citation_titles=titles)
+                              citations=citations, citation_titles=titles,
+                              violations=held)
 
         # Layer 2: generation.
         #

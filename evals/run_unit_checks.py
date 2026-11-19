@@ -675,6 +675,30 @@ for text, flagged in [
 ]:
     expect(f"check_false_denial({text!r})", bool(check_false_denial(text, _src)), flagged)
 
+# --- Emphasis words are synonyms, not new claims (2026-11-19: "focusing on
+# efficient health spending" held for the Eliud Mwangi profile). A word with
+# no synonym in the excerpt still goes to the judge.
+from willo import grounding  # noqa: E402
+_ex = {grounding._stem(w) for w in "He prioritises domestic financing and emphasises trust".lower().split()}
+for word, excused in [("focusing", True), ("emphasizes", True), ("highlighted", True),
+                      ("bankrupt", False), ("resigned", False)]:
+    expect(f"_paraphrased({word!r})", grounding._paraphrased(word, _ex), excused)
+# A from-to headline excuses retelling its change; any other headline does not.
+_arc = "Dr Eliud Mwangi: From counting HIV deaths daily to making every health shilling count"
+for word, headline, excused in [("shifted", _arc, True), ("focusing", _arc, True),
+                                 ("shifted", "Kenya's maternal health paradox", False),
+                                 ("resigned", _arc, False)]:
+    expect(f"_arc_word({word!r}, {headline[:20]!r})", grounding._arc_word(word, headline), excused)
+for word, text, excused in [("efficient", _arc, True), ("efficient", "Kenya spends more on health", False)]:
+    expect(f"_phrased({word!r}, {text[:20]!r})", grounding._phrased(word, text), excused)
+# Another form of an article word is not a new claim; a different word is.
+_wf = "people who can be trusted to manage it. The uninsured pay. A key position."
+for word, excused in [("trustworthy", True), ("manager", True), ("uninsured", True),
+                      ("insured", False), ("positive", False), ("resigned", False)]:
+    expect(f"_word_form({word!r})", grounding._word_form(word, _wf), excused)
+# The judge is told the headline counts as the article.
+expect("grounding judge reads the headline", "HEADLINE is part of the article" in grounding.SYSTEM, True)
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:
