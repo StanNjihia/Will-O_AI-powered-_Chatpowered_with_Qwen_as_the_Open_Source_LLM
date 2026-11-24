@@ -468,6 +468,50 @@ def _arc_word(word: str, headline: str) -> bool:
     return bool(headline and _ARC_HEADLINE.search(headline)) and word.lower() in _ARC_WORDS
 
 
+# Words that say a person spoke, or what they stressed: "X spoke about", "X
+# stressed the importance of", "X advocates for". When the article quotes X
+# they add no fact, yet the judge held 119 answers in the reader simulation
+# over words like these (2026-11-24: importance 9, discussing 5, spoke 3,
+# told 3, participated, contributed, advocates...). Facts about the person
+# (died, studied, former, authored, survived) are NOT here and stay checked.
+_SPOKE = re.compile(r"^(?:discuss\w*|spoke|speak\w*|told|tell\w*|said|say\w*|"
+                    r"participat\w*|contribut\w*|advocat\w*|importan\w*|impact\w*|"
+                    r"aim|aims|aimed|aiming|insights?|express\w*|highlight\w*|emphas\w*|"
+                    r"stress(?:ed|es|ing)?|issues?|topics?|focus\w*|address\w*|"
+                    r"involv\w*|mention\w*|urg\w*|warn\w*|shar\w*|explain\w*|describ\w*|"
+                    r"perspectives?|views?|reflect\w*|underscor\w*|noted|notes|remarks?)$")
+_QUOTE_VERB = r"(?:said|says|told|explained|noted|added|urged|warned|argued|according)"
+
+
+# What an answer says about a name the source marks with * ("Dr Ken Tiba*"):
+# that it is a composite, an illustration, not a real person. Told so in its
+# context (answer.build_context), the model said exactly that and was held for
+# "illustrate" (2026-11-24).
+_COMPOSITE_WORDS = re.compile(r"^(?:composite|illustrat\w*|hypothetical|fictional|fictitious|"
+                              r"changed|pseudonyms?|real|individual|person|scenario|example|"
+                              r"identified|identity|actual)$")
+
+
+def _starred(names: list[str], text: str) -> bool:
+    """Whether the sources mark one of `names` with an asterisk."""
+    return any(len(last) >= 3 and re.search(rf"\b{re.escape(last)}\*", text)
+               for last in ((n or "").split()[-1] if n else "" for n in names or []))
+
+
+def _quoted(names: list[str], text: str) -> bool:
+    """Whether the sources quote one of `names`: the name within a sentence
+    of a speech verb ("Kalebi said", "said Dr Kalebi", "according to Kalebi")."""
+    for name in names or []:
+        last = (name or "").split()[-1] if name else ""
+        if len(last) < 3:
+            continue
+        n = re.escape(last)
+        if re.search(rf"\b{n}\b[^.!?]{{0,160}}\b{_QUOTE_VERB}\b|\b{_QUOTE_VERB}\b[^.!?]{{0,60}}\b{n}\b",
+                     text, re.I):
+            return True
+    return False
+
+
 def _phrased(word: str, text: str) -> bool:
     """Whether the article says `word` as a phrase in the text the claim rests on."""
     pattern = _PHRASE_PARAPHRASES.get(word.lower())
@@ -1004,7 +1048,11 @@ def check(answer: str, sources: dict[str, str], question: str = "",
         suspects = [w for w in suspects if not (_paraphrased(w, excerpt_stems)
                                                 or _phrased(w, excerpt + " " + nearby)
                                                 or _arc_word(w, headline)
-                                                or _word_form(w, article + " " + headline))]
+                                                or _word_form(w, article + " " + headline)
+                                                or (_SPOKE.match(w.lower())
+                                                    and _quoted(names, " ".join(sources.values())))
+                                                or (_COMPOSITE_WORDS.match(w.lower())
+                                                    and _starred(names, " ".join(sources.values()))))]
         if not suspects:
             continue
         user = ((f"HEADLINE OF THE CITED ARTICLE: {headline}\n\n" if headline else "")

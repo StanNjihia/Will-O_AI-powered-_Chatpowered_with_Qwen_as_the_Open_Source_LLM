@@ -393,7 +393,13 @@ def resolve(question: str, previous: str, offered: list[str]) -> str | None:
         # a 2024 story about burns). Anchor it, in code, to the article the
         # last answer led with -- or, failing that, to the last question.
         # Built from the conversation's own words, so it cannot drift.
-        anchor_title = next((t for t in offered if t), "")
+        # The article only when the last answer was about ONE piece. After an
+        # overview of several, the subject is the last question's: "how many
+        # deaths?" after "What has Willow reported about cholera?" was pinned
+        # to the El Nino piece that happened to lead, which gives no cholera
+        # toll, and the reader got a newborn-deaths quote (2026-11-24).
+        titles = [t for t in offered if t]
+        anchor_title = titles[0] if len(titles) == 1 else ""
         base = question.strip().rstrip("?").rstrip()
         if anchor_title:
             fallback = f"{base}, according to Willow's article \"{anchor_title}\"?"

@@ -408,6 +408,10 @@ def render_redirect(redirect: Redirect, results: retrieve.Results | None) -> str
     return "\n\n".join(parts)
 
 
+# A name Willow marks with an asterisk: "Dr Ken Tiba*", "Mary*".
+_STARRED = re.compile(r"\b((?:Dr |Prof |Mr |Mrs |Ms )?[A-Z][a-z]+(?: [A-Z][a-z]+)?)\*")
+
+
 def build_context(results: retrieve.Results) -> str:
     """Format retrieved passages for the model.
 
@@ -438,8 +442,20 @@ def build_context(results: retrieve.Results) -> str:
                          "Do not summarise beyond the standfirst.")
         if hit.videos:
             lines.append(f"    video: {hit.videos[0]['url']}")
-        lines.append("    passage: "
-                     + " ".join(hit.passages)[:retrieve.CONTEXT_PASSAGE_CHARS])
+        passage = " ".join(hit.passages)[:retrieve.CONTEXT_PASSAGE_CHARS]
+        # Willow marks a changed name or a composite case with an asterisk
+        # ("Dr Ken Tiba*", "drawn from numerous crackdown reports"). Untold,
+        # the model stated the composite as a real man who leased his licence
+        # (reader simulation, 2026-11-24).
+        starred = sorted(set(_STARRED.findall(passage)))
+        if starred:
+            # Worded without "passage": with it, the model wrote "the
+            # reference in the passage..." and was held for talking about its
+            # sources (2026-11-24).
+            lines.append(f"    NOTE: Willow marks {', '.join(starred[:4])} with *: a changed "
+                         "name or a composite case, not a real, identified person. If you "
+                         "mention them, say so.")
+        lines.append("    passage: " + passage)
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 
@@ -1366,11 +1382,21 @@ class Session:
                 return Answer(text=text, kind="generated", intent=screening.intent.value,
                               citations=[d.url], citation_titles={d.url: d.title},
                               page_indexed=page_indexed)
-            # Willow uses the term but never explains it: say so, and list the
-            # pieces that use it. Code, not the model -- with no definition to
-            # quote, the model wrote "Willow has not covered stockouts", which
-            # it has, many times (2026-10-22).
+            # No sentence of the form "X is...": the model explains the term
+            # from the pieces, in its own words, under the strictest grounding
+            # check (definition questions run strict_all). Until 2026-11-24
+            # this answered "uses the term but never explains it" at once, for
+            # preeclampsia, stunting, measles, Linda Mama, the Social Health
+            # Authority: Willow describes all of them, just not in one
+            # defining sentence (reader simulation). That early stop dates
+            # from "Willow has not covered stockouts" (2026-10-22), which
+            # output_checks.check_false_denial now holds back on its own.
+            # The list stays for a term search found too thinly to explain:
+            # one piece using it in passing.
+            using_only = None
             if self._definition is None and not dry_run:
+                using_only = definitions.pieces_using(term, results, results.corrected_terms)
+            if using_only is not None and len(using_only) <= 1 and not dry_run:
                 using = definitions.pieces_using(term, results, results.corrected_terms)
                 # The glossary's equivalents count: "kifua kikuu" is searched
                 # as "tuberculosis", and Willow's headlines say "TB".
@@ -1822,6 +1848,17 @@ class Session:
                                 question=permitted)
         if not check.ok:
             return check
+        # A headline and a link is not an answer. "What is preeclampsia?" got
+        # exactly that, and every check passed it: nothing in it could be
+        # wrong (reader simulation, 2026-11-24).
+        said = output_checks.without_titles(output_checks.without_links(text),
+                                            results.titles().values())
+        if len(re.findall(r"[A-Za-z]{2,}", said)) < 5:
+            return CheckResult(ok=False, violations=["gives only a headline, no finding"],
+                               repair_instruction=(
+                                   "Your previous answer gave only a headline and a link. Say "
+                                   "in one or two sentences, in your own words, what the "
+                                   "passages report that answers the reader, then the link."))
         # Judged against what the model actually saw, headlines included --
         # not `sources`, which strips headlines for the verbatim check.
         # Definition questions are judged strictly: a definition names no one

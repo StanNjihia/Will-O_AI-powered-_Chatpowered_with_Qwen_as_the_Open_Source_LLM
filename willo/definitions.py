@@ -80,7 +80,17 @@ _DEFINITIONAL = re.compile(
     # Not "means": "RSV, an acronym that means little to most families" was
     # taken for a definition (2026-10-13).
     r"stands\s+for|refers\s+to|treatment\s+that|membranes?|organs?|blood|cells?|immune|"
-    r"lungs?|kidneys?|liver|brain)\b", re.I)
+    r"lungs?|kidneys?|liver|brain|"
+    # Reader simulation, 2026-11-24: "GLP-1 medicines work by mimicking
+    # natural HORMONES", "Dental fluorosis is a DEFECT", PrEP "the use of
+    # MEDICINE to prevent HIV infection" were all passed over.
+    # Not "disease": "TB is a disease like any other" is rhetoric, and with
+    # it back in, it beat the real definition (2026-11-24).
+    # A medicine word counts only as what the thing IS ("is a prescription-
+    # only medicine", "the use of medicine to prevent"): "a miracle of
+    # modern medicine" is praise.
+    r"(?:a|an)\s+(?:[\w-]+\s+){0,2}(?:medicines?|medication|drugs?|injections?|hormones?)|"
+    r"use\s+of\s+(?:a\s+)?medicines?|works?\s+by|acts?\s+by|defect|bones?|teeth)\b", re.I)
 
 MAX_TERM_WORDS = 4
 MAX_DEFINITION_WORDS = 40
@@ -224,7 +234,42 @@ def _articles(results: "retrieve.Results") -> list[tuple[str, str, str]]:
     return out
 
 
-_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+# A sentence may end inside its closing quote: '...prescription-only
+# medicine.” This drug should...' ran on as one sentence (2026-11-24).
+WIDER_PIECES = 25
+
+
+def _pieces(articles, names: list[str], seen: set[str]):
+    """The retrieved pieces, then (only if the caller keeps asking) up to
+    WIDER_PIECES more from the whole archive that use one of `names`. A
+    generator, so the wider read costs nothing when a retrieved piece
+    already defines the term: find() stops asking once it has one."""
+    yield from articles
+    try:
+        conn = sqlite3.connect(retrieve.DB_PATH)
+        try:
+            urls: list[str] = []
+            for n in names:
+                phrase = '"' + n.replace('"', '""') + '"'
+                for (url,) in conn.execute(
+                        "SELECT c.url FROM chunks_fts JOIN chunks c ON c.chunk_id = chunks_fts.rowid "
+                        "WHERE chunks_fts MATCH ? AND c.url IS NOT NULL "
+                        "AND c.doc_type IN ('posts', 'photo_essay') ORDER BY rank LIMIT 200",
+                        (phrase,)):
+                    if url not in seen and url not in urls:
+                        urls.append(url)
+            for url in urls[:WIDER_PIECES]:
+                rows = conn.execute("SELECT title, text FROM chunks WHERE url = ? ORDER BY ordinal",
+                                    (url,)).fetchall()
+                if rows:
+                    yield url, rows[0][0] or "", " ".join(t for _, t in rows if t)
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return
+
+
+_SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][”\"’])\s+|\n+")
 
 
 def find(term: str, results: "retrieve.Results",
@@ -241,20 +286,30 @@ def find(term: str, results: "retrieve.Results",
     # because "is" alone matched any sentence containing the term: "When
     # meningitis is suspected...", "If RSV is approaching a decision point",
     # "antimicrobial resistance is not a future threat" (2026-10-13).
+    # One kind word may stand before the term ("DENTAL fluorosis is a
+    # defect"), never a connective ("When meningitis is suspected"), and a
+    # class noun after it ("GLP-1 MEDICINES work by mimicking...").
+    kind_word = (r"(?:(?!(?:when|if|while|although|because|since|as|but|and|so|yet|"
+                 r"unlike|like|where|why|how|this|that|its|their|our|kenya\S*)\b)[a-z]{4,}\s+)?")
+    noun_after = (r"(?:\s+(?:medicines?|drugs?|therap(?:y|ies)|vaccines?|treatments?|"
+                  r"injections?|tests?|receptor\s+agonists?))?")
     defines = re.compile(
-        rf"^(?:so,?\s+|in\s+short,?\s+|simply\s+put,?\s+)?[\"'“‘]?(?:the\s+)?{lead}(?:{alt})\b"
+        rf"^(?:so,?\s+|in\s+short,?\s+|simply\s+put,?\s+)?[\"'“‘]?(?:the\s+)?{kind_word}{lead}(?:{alt})\b"
+        rf"{noun_after}"
         rf"(?:\s*\([^)]{{1,80}}\))?(?:,\s*(?:or|also\s+called|also\s+known\s+as)\s+[^,]{{1,60}},)?\s+"
         rf"(?:(?:is|are)\s+(?!{_NOT_DEFINING})|refers\s+to|means|occurs\s+when|happens\s+when|"
-        rf"describes|stands\s+for)", re.I)
+        rf"describes|stands\s+for|works?\s+by|acts?\s+by)", re.I)
     # "... Disability-Adjusted Life Years (DALYs) ..." -- an expansion.
     # "... respiratory syncytial virus (RSV) ..." -- an expansion. Any case:
     # Willow writes most expansions in lower case.
     expands = re.compile(rf"\b[\w-]+(?:\s+[\w-]+){{1,6}}\s*\(\s*(?:{alt})\s*\)", re.I)
     # "... dialysis, a process that filters the blood, ..." -- an appositive,
     # anywhere in the sentence, saying what the term is.
+    # The term may close a bracket: "pre-exposure prophylaxis (PrEP), the
+    # use of medicine to prevent HIV infection" (2026-11-24).
     apposes = re.compile(
-        rf"\b(?:{alt})\b,\s+(?:a|an|the)\s+[^,.;]{{3,90}}?\b(?:that|which|where|when|"
-        rf"used|in\s+which|whereby|for)\b", re.I)
+        rf"\b(?:{alt})\b\)?,\s+(?:a|an|the)\s+[^,.;]{{3,90}}?\b(?:that|which|where|when|"
+        rf"used|in\s+which|whereby|for|to)\b", re.I)
     # "...the confusion is that TB is a bacterial infection cured in months
     # while HIV is a lifelong virus" -- a definition reported mid-sentence.
     # Quoted from the term on. Rhetoric ("the fear that TB is a death
@@ -262,7 +317,15 @@ def find(term: str, results: "retrieve.Results",
     reported = re.compile(rf"\bthat\s+(?P<q>{lead}(?:{alt})\s+(?:is|are)\s+(?:a|an)\s+)", re.I)
     shown = display(term, corrected)
     best: tuple[int, Definition] | None = None
-    for rank, (url, title, text) in enumerate(_articles(results)):
+    # The retrieved pieces first; then, if none defines the term, every piece
+    # that uses it. "pre-exposure prophylaxis (PrEP), the use of medicine to
+    # prevent HIV infection" sat in a piece ranked below the five read, and
+    # the reader was told Willow never explains PrEP (2026-11-24).
+    articles = _articles(results)
+    seen_urls = {a[0] for a in articles}
+    for rank, (url, title, text) in enumerate(_pieces(articles, names, seen_urls)):
+        if best is not None and rank >= len(articles):
+            break       # a retrieved piece defines it: no wider read
         for s in _SPLIT.split(text):
             s = s.strip()
             words = len(s.split())
@@ -280,6 +343,14 @@ def find(term: str, results: "retrieve.Results",
             # a disease like any other" (2026-10-13).
             kind, quoted = "definition", s
             appositive = apposes.search(s) or reported.search(s)
+            # Outside the retrieved pieces, only the strongest shapes: the
+            # sentence opens with the term, or defines it right after its
+            # bracket ("(PrEP), the use of..."). "hypertension, a condition
+            # that reflects Kenya's overall prevalence" was taken from a
+            # wider piece (2026-11-24).
+            if rank >= len(articles) and appositive and not (
+                    appositive.re is apposes and ")" in appositive.group(0)[:len(appositive.group(0)) // 2 + 2]):
+                appositive = None
             if (words <= MAX_DEFINITION_WORDS
                     and (defines.search(s) or appositive)
                     and _DEFINITIONAL.search(s)):
@@ -292,7 +363,8 @@ def find(term: str, results: "retrieve.Results",
                     # quotation marks.
                     start = (appositive.start("q") if appositive.re is reported
                              else appositive.start())
-                    quoted = s[start:].strip()
+                    # "PrEP), the use of..." -> "PrEP, the use of...".
+                    quoted = re.sub(r"^([^\s,)]+)\)", r"\1", s[start:].strip())
             elif expands.search(s):
                 quoted = next((e for e in (_expansion(n, s) for n in names) if e), None)
                 if not quoted:
@@ -300,6 +372,10 @@ def find(term: str, results: "retrieve.Results",
                 score, kind = 1, "expansion"
             else:
                 continue
+            # A closing quote with no opening one: the end of a quotation
+            # the sentence came from ('...prescription-only medicine.”').
+            if quoted.count("“") < quoted.count("”"):
+                quoted = quoted.rstrip("”").rstrip()
             key = score * 100 + rank * 10 + min(words, 40) // 10
             if best is None or key < best[0]:
                 best = (key, Definition(shown, quoted, url, title, kind))

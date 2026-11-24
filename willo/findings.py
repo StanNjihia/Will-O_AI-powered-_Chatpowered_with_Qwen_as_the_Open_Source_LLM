@@ -191,7 +191,24 @@ def fallback_text(results, question: str, lead: str = "") -> tuple[str, str | No
     else:
         text = (f"Willow reported{when}, in \"{top.title}\": “{sentence}”\n"
                 f"{top.url}")
+    # A name the piece marks with * is a changed name or a composite case: the
+    # quote alone presented "Dr Tiba" as a real pharmacist (2026-11-24).
+    starred = _starred_in(top.url, sentence)
+    if starred:
+        text = text.replace(f"\n{top.url}", f"\n(Willow marks {starred} as a changed name "
+                                            f"or a composite case, not a real, identified person.)\n{top.url}", 1)
     return (f"{lead}\n\n{text}" if lead else text), sentence
+
+
+# purpose: the starred name in a piece that a quoted sentence mentions, or ""
+def _starred_in(url: str, sentence: str) -> str:
+    with closing(sqlite3.connect(retrieve.DB_PATH)) as conn:
+        text = " ".join(t for (t,) in conn.execute(
+            "SELECT text FROM chunks WHERE url = ? ORDER BY ordinal", (url,)) if t)
+    for m in re.finditer(r"\b((?:Dr |Prof |Mr |Mrs |Ms )?[A-Z][a-z]+(?: [A-Z][a-z]+)?)\*", text):
+        if m.group(1).split()[-1] in sentence:
+            return m.group(1)
+    return ""
 
 
 def figure_sentences(subject: list[str], limit: int = 3) -> list[dict]:

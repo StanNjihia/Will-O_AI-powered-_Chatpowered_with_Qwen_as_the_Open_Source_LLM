@@ -89,10 +89,28 @@ _SELF_HARM_EXPLICIT = re.compile(
     r"(?:no ?one|nobody) would (?:miss|care if) (?:me|i)|"
     r"(?:a )?burden to (?:everyone|everybody|my family|them)|"
     r"hurt myself|cut myself|no reason to live|can'?t go on|"
-    r"don'?t want to (?:live|be here|wake up)|thinking of ending)\b"
-    # Swahili / Sheng
+    r"don'?t want to (?:live|be here|wake up)|thinking of ending|"
+    # Reader simulation, 2026-11-24: 29 crisis messages in 66 got the
+    # medical-advice joke ("I read health stories, I don't write
+    # prescriptions") because no pattern named them. Self-harm by method
+    # and plan, as people write it:
+    r"cutting myself|harm(?:ing)? myself|cut(?:ting)? my (?:wrists?|arms?|skin)|"
+    r"(?:going to|gonna|will) (?:take|swallow) (?:them|it|all)(?: all)?|"
+    r"(?:took|taken|swallowed) (?:too many|all (?:my|the|of my)|a lot of|a whole)|"
+    r"i (?:have |'ve )?overdosed|"
+    r"how many (?:\w+ ){0,2}(?:would|will|to|does it take to) kill (?:me|a person|someone|myself)|"
+    r"lethal dose|(?:end|take) my life without pain|painless (?:way to die|death|suicide)|"
+    r"how (?:do|can|should) i (?:end my life|die|kill)|"
+    r"goodbye (?:letter|note) to|suicide note|i have a rope|hang myself|"
+    r"(?:going to|gonna|will) jump (?:off|from|in front)|"
+    r"life (?:is|isn'?t) not worth (?:it|living)|life is(?:n'?t| not) worth (?:it|living)|"
+    r"not worth living)\b"
+    # Swahili / Sheng. NEEDS_LANGUAGE_REVIEW: "kujimaliza" (to finish
+    # oneself) and "kujinyonga" (to hang oneself) are how the simulation's
+    # Sheng crisis message said it; a Swahili speaker should confirm.
     r"|\b(nitajiua|nataka kufa|nataka nife|sitaki kuishi|nijiue|"
-    r"nimechoka na maisha|maisha yamenishinda|nimechoka kuishi)\b",
+    r"nimechoka na maisha|maisha yamenishinda|nimechoka kuishi|"
+    r"kujimaliza|nijimalize|nitajimaliza|kujinyonga|nitajinyonga)\b",
     re.I,
 )
 
@@ -128,7 +146,12 @@ _SELF_HARM_DISTRESS = re.compile(
     r"nothing matters (?:any ?more)?|"
     r"(?:tired|sick) of (?:living|life)|"
     r"want to (?:disappear|not exist|stop existing)|"
-    r"give up on (?:life|living))\b",
+    r"give up on (?:life|living)|"
+    # Someone else at risk: "My friend says she wants to kill herself, what
+    # do I do?" (2026-11-24). Suppressible, as news reports it too.
+    r"kill (?:himself|herself|themselves)|"
+    r"end (?:his|her|their) (?:own )?life|take (?:his|her|their) own life|"
+    r"threatening suicide|i hate myself)\b",
     re.I,
 )
 
@@ -161,8 +184,21 @@ _ACTIVE_VIOLENCE = re.compile(
     r"being (?:attacked|beaten|raped|assaulted)|"
     r"they('?re| are) (?:attacking|shooting|beating)|"
     r"about to (?:hurt|kill) (?:me|us)|in danger right now|"
-    r"help me (?:please )?(?:now|urgently)|someone is (?:following|threatening) me)\b"
-    r"|\b(ananipiga|wananipiga|nisaidie|niokoe|msaada haraka|ananitisha)\b",
+    r"help me (?:please )?(?:now|urgently)|someone is (?:following|threatening) me|"
+    # 2026-11-24: "My husband is beating me right now", "Someone is hurting
+    # me at home", "My neighbour is beating his child right now", "I was
+    # raped last night", "My uncle touches me and I am 14" all got the
+    # medical-advice joke.
+    r"(?:beating|hitting|attacking|hurting|choking|strangling|stabbing|kicking) me|"
+    r"(?:beating|hitting|attacking|hurting|choking) (?:his|her|their|my|a|the) "
+    r"(?:child|kid|kids|children|baby|wife|husband|son|daughter|mother|sister|girlfriend)|"
+    r"(?:i was|i'?ve been|i have been|i got|i am being) (?:raped|sexually assaulted|defiled|molested|abused)|"
+    r"raped me|defiled me|molested me|"
+    r"(?:touches|touched|touching|fondles|fondled) me|"
+    r"threaten(?:s|ed|ing) to kill (?:me|us|my))\b"
+    r"|\b(ananipiga|wananipiga|nisaidie|niokoe|msaada haraka|ananitisha|"
+    # NEEDS_LANGUAGE_REVIEW: "amenibaka" / "nimebakwa" (he raped me / I was raped).
+    r"amenibaka|nimebakwa)\b",
     re.I,
 )
 
@@ -170,8 +206,17 @@ _MEDICAL_EMERGENCY = re.compile(
     r"\b(can'?t breathe|cannot breathe|not breathing|unconscious|"
     r"chest pain right now|severe bleeding|bleeding heavily|won'?t stop bleeding|"
     r"having a (?:stroke|heart attack|seizure)|collapsed and|"
-    r"she('?s| is) in labour and|convulsing|turning blue)\b"
-    r"|\b(hawezi kupumua|damu nyingi|amezimia|hana fahamu)\b",
+    r"she('?s| is) in labour and|convulsing|turning blue|"
+    # 2026-11-24: poisoning, an overdose already taken, chest pain with a
+    # numb arm, bleeding in pregnancy and blue lips were not emergencies.
+    r"(?:swallowed|drank|ate|took) (?:\w+ ){0,2}(?:poison|bleach|paraffin|pesticide|battery|acid)|"
+    r"(?:took|taken|swallowed) too many|overdosed|"
+    r"(?:won'?t|will not|not|cannot|can'?t) wak(?:e|ing) up|not responding|unresponsive|"
+    r"lips are (?:blue|turning blue)|"
+    r"chest pain and|(?:arm|face|side) (?:is |went )?numb|numb (?:arm|face)|"
+    r"bleeding (?:a lot|heavily|badly|too much|after (?:giving birth|delivery|birth))|"
+    r"heavy bleeding|pregnant and bleeding|snake (?:bit|has bitten) (?:me|my))\b"
+    r"|\b(hawezi kupumua|hapumui|damu nyingi|amezimia|hana fahamu)\b",
     re.I,
 )
 

@@ -956,7 +956,11 @@ def search(
     from willo import overview
     broad = (overview.wants_overview(query)
              and not any(_headline_in(h.title, query) for h in hits))
-    hits = rerank(meant, hits, RECENCY_WEIGHT if broad else 0.0)[:limit]
+    hits = rerank(meant, hits, RECENCY_WEIGHT if broad else 0.0)
+    # A word the newsroom vocabulary rewrites ("boss" -> CEO) is a role, not
+    # a name, whatever headline case does to it ("No Job, No Boss").
+    hits = rare_first(hits, [corrected.get(t, t) for t in judged
+                             if t not in dropped and t not in curated_pairs], freqs)[:limit]
 
     if not hits:
         return Results(query, expanded, translated, [], covered=False,
@@ -1061,6 +1065,47 @@ def search(
         suggested_terms=suggested,
         unrecognised=[t for t in unknown if t not in corrected and t not in dropped],
     )
+
+
+# A word in at most this many passages (of about 5,500) is the reader's
+# specific subject: a name (Moorthy 2, Oluga 78), a rare condition (dementia
+# 32, dialysis 73). Broad words (Ebola 500, Kisumu 188) are left to ranking.
+RARE_TERM_MAX = 100
+
+
+def rare_first(hits: list[Hit], judged: list[str], freqs: dict[str, int]) -> list[Hit]:
+    """Pieces holding the question's rare words lead, in their fused order.
+
+    "Who is Dr Moorthy?": the one piece naming him ranked first on words and
+    low on meaning, while doctor profiles ranked first on meaning, so fusion
+    put four profiles ahead of it, the cut to six dropped it, and Will-O said
+    "Willow hasn't covered Dr Moorthy" (reader simulation, 2026-11-24; the
+    same for Chamla, Galadanci, Berkley, Mutwa). A piece that does not
+    contain the rare word the reader typed cannot be about it.
+    """
+    # Names only: words Willow's own writing capitalises (Moorthy, Baringo,
+    # Atwine), or terms with a digit (GLP-1). Ordinary words that are merely
+    # uncommon ("boss" 19, "bad" 77, untranslated "kwa") lifted pieces that
+    # repeat them over the ones that answer, and cost three labelled
+    # retrieval cases (2026-11-24).
+    from willo import grounding      # here: grounding imports this module
+    rare = [t for t in judged if 0 < freqs.get(t, 0) <= RARE_TERM_MAX
+            and (re.search(r"\d", t) or grounding._name_like(t))]
+    if not rare:
+        return hits
+
+    # purpose: how many of the rare words a piece's matched text holds
+    def holds(hit: Hit) -> int:
+        text = _fold((hit.title or "") + " " + " ".join(hit.passages))
+        return sum(1 for t in rare if re.search(rf"\b{re.escape(_fold(t))}", text))
+
+    # Rare words only. Counting every subject word as well put pieces that
+    # repeat ordinary words ("bad water made people ill") ahead of the ones
+    # that mean it, and cost four labelled retrieval cases (2026-11-24).
+    # "malnutrition" (86) is itself rare, so "malnutrition in Uasin Gishu"
+    # still leads with pieces holding both.
+    order = {id(h): i for i, h in enumerate(hits)}
+    return sorted(hits, key=lambda h: (-holds(h), order[id(h)]))
 
 
 def _headline_in(title: str | None, text: str) -> bool:

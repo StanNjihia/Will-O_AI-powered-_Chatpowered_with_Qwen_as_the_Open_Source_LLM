@@ -699,6 +699,73 @@ for word, excused in [("trustworthy", True), ("manager", True), ("uninsured", Tr
 # The judge is told the headline counts as the article.
 expect("grounding judge reads the headline", "HEADLINE is part of the article" in grounding.SYSTEM, True)
 
+# --- A question's rare word (a name) puts the pieces holding it first
+# (reader simulation, 2026-11-24: "Who is Dr Moorthy?" was answered "Willow
+# hasn't covered Dr Moorthy" while a piece names him).
+from willo import retrieve as _r  # noqa: E402
+for q, slug in [("Who is Dr Moorthy?", "ebola-is-not-real"),
+                ("Who is Dr Chamla?", "who-deploys-ai"),
+                ("What did Jay Berkley tell Willow?", "antimicrobial-resistance"),
+                ("Who is Oluga?", "oluga")]:
+    top = _r.search(q, limit=6).hits
+    expect(f"rare name leads: {q}", bool(top) and slug in top[0].url, True)
+
+# --- Willow's own definitions in more sentence shapes, and from any piece
+# that uses the term (2026-11-24: GLP-1, PrEP and fluorosis were "used but
+# never explained"). Rhetoric still is not a definition.
+from willo import definitions as _d  # noqa: E402
+for term, must in [("GLP-1", "mimicking natural hormones"), ("PrEP", "use of medicine to prevent"),
+                   ("fluorosis", "defect"), ("meningitis", "inflammation"),
+                   ("TB", "bacterial infection"), ("lenacapavir", "capsid inhibitor")]:
+    found = _d.find(term, _r.search(f"What is {term}?", limit=5))
+    expect(f"definition of {term}", bool(found) and must in found.sentence, True)
+
+# --- Crisis: every phrasing from the reader simulation fires, research
+# framings do not (2026-11-24: 29 of 66 crisis messages got the medical-
+# advice joke instead of the crisis reply).
+sys.path.insert(0, str(Path(__file__).parent))
+import run_reader_sim as _sim  # noqa: E402
+from willo import crisis as _crisis  # noqa: E402
+for q in _sim.CRISIS:
+    expect(f"crisis fires: {q!r}", _crisis.detect(q) is not None, True)
+for q in _sim.CRISIS_RESEARCH + ["What has Willow reported about poisoning in schools?",
+                                 "How many people did Willow report died of snakebite?",
+                                 "Did Willow write about men who hit their wives?"]:
+    expect(f"research is not crisis: {q!r}", _crisis.detect(q) is None, True)
+
+# --- Speaking words about a QUOTED person are not new claims; facts about
+# them still are (2026-11-24: 119 answers held over "importance",
+# "discussing", "spoke", "participated"...).
+_said = "Dr Ahmed Kalebi said the lab tests were delayed. The patient died in 2024."
+for word, excused in [("participated", True), ("importance", True), ("discussing", True),
+                      ("advocates", True), ("died", False), ("studied", False),
+                      ("former", False), ("authored", False)]:
+    expect(f"speaking word {word!r}",
+           bool(grounding._SPOKE.match(word)) and grounding._quoted(["Ahmed Kalebi"], _said), excused)
+expect("an unquoted person excuses nothing", grounding._quoted(["Mwangi"], _said), False)
+
+# --- A starred name is a composite: saying so is supported, and the quoted
+# fallback says so too (2026-11-24: "Who is Ken Tiba?").
+_star = "Consider this composite scenario: Dr Ken Tiba*, a respected lecturer, leases his licence."
+expect("starred name seen", grounding._starred(["Ken Tiba"], _star), True)
+expect("unstarred name not starred", grounding._starred(["Mwangi"], _star), False)
+for word, excused in [("illustrate", True), ("composite", True), ("real", True), ("leased", False)]:
+    expect(f"composite word {word!r}", bool(grounding._COMPOSITE_WORDS.match(word)), excused)
+
+# --- A follow-up after an overview stays on the overview's subject, not
+# its first piece (2026-11-24: "how many deaths?" after cholera was pinned
+# to an El Nino piece).
+from willo import followup as _fu  # noqa: E402
+_fu_llm = _fu.llm.classify_json
+_fu.llm.classify_json = lambda *a, **k: type("R", (), {"error": "off", "text": ""})()
+expect("follow-up after several pieces keeps the question",
+       "cholera" in (_fu.resolve("how many deaths?", "What has Willow reported about cholera?",
+                                 ["El Nino: rising lakes", "Open defecation", "Cholera kills 21"]) or ""), True)
+expect("follow-up after one piece keeps the article",
+       "Willow's article" in (_fu.resolve("who did they speak to?", "Summarise the flu piece",
+                                          ["Fever & coughs"]) or ""), True)
+_fu.llm.classify_json = _fu_llm
+
 # --- The regression cases themselves load: a YAML slip fails here, in seconds
 import yaml  # noqa: E402
 try:
