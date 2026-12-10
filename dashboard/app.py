@@ -29,6 +29,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import births_panel
+import ewene_panel
+
 ROOT = Path(__file__).resolve().parent.parent
 LOGS = ROOT / "logs"
 DB = ROOT / "index" / "willo.db"
@@ -212,13 +215,45 @@ if right.button("Refresh now", use_container_width=True):
 
 events, uptime, alerts = load(days)
 
+
+# --- EWENE watcher banner -----------------------------------------------------
+# The EWENE live dashboard is a separate project kept fresh by an hourly watcher on this PC.
+# Its alerts surface here, above the tabs, so they are seen whichever tab is open. Quiet when
+# healthy: the detail lives in the EWENE tab.
+@st.fragment(run_every="60s")
+def ewene_banner():
+    e = ewene_panel.read()
+    if e["state"] == "down":
+        st.error(f"**{e['headline']}** · {e['detail']}", icon="🚨")
+    elif e["state"] == "degraded":
+        st.warning(f"**{e['headline']}** · {e['detail']}", icon="⚠️")
+
+
+ewene_banner()
+
+
+# --- Live births tracker banner ----------------------------------------------
+# The births tracker is another project kept fresh by its own hourly watcher. Like the EWENE
+# banner this sits above the tabs, shows only when something is wrong, and is quiet when healthy.
+@st.fragment(run_every="60s")
+def births_banner():
+    b = births_panel.read()
+    if b["state"] == "down":
+        st.error(f"**{b['headline']}** · {b['detail']}", icon="🚨")
+    elif b["state"] == "degraded":
+        st.warning(f"**{b['headline']}** · {b['detail']}", icon="⚠️")
+
+
+births_banner()
+
 questions = events[~events["kind"].isin(["visit", "turned_away"])] if not events.empty else events
 turned = events[events["kind"] == "turned_away"] if not events.empty else events
 visits = events[events["kind"] == "visit"] if not events.empty else events
 
 (tab_health, tab_traffic, tab_speed, tab_readers, tab_editorial, tab_feedback,
- tab_conversations) = st.tabs(
-    ["Health", "Traffic", "Speed & quality", "Readers", "Editorial", "Feedback", "Conversations"])
+ tab_conversations, tab_ewene, tab_births) = st.tabs(
+    ["Health", "Traffic", "Speed & quality", "Readers", "Editorial", "Feedback", "Conversations",
+     "EWENE watcher", "Live births tracker"])
 
 
 # ============================== HEALTH ======================================
@@ -683,6 +718,132 @@ with tab_feedback:
         st.download_button("Download all feedback (CSV)",
                            allfb.to_csv(index=False).encode("utf-8"),
                            file_name="willo-newsroom-feedback.csv", mime="text/csv")
+
+# ============================== EWENE WATCHER ================================
+with tab_ewene:
+
+    @st.fragment(run_every="60s")
+    def ewene_status():
+        """Re-reads the EWENE watcher's status every minute, from this PC or from the website."""
+        e = ewene_panel.read()
+        if not e["found"] or e.get("age") is None:
+            st.warning(e["headline"])
+            if e["detail"]:
+                st.caption(e["detail"])
+            return
+        build, push = e["build"], e["push"]
+        fails = int(build.get("fails") or 0)
+        if not e["push_configured"]:
+            upload, upload_note, upload_state = "Not set up", "wp_config.json has not been filled in", "unknown"
+        elif int(push.get("fails") or 0):
+            upload, upload_note, upload_state = pill("down"), f"{push['fails']} failed in a row", "down"
+        else:
+            upload, upload_note, upload_state = pill("up"), "last upload worked", "up"
+        tiles([
+            ("EWENE dashboard", pill(e["state"]), e["headline"], STATUS.get(e["state"], T3)),
+            ("Last good update", ewene_panel.age_words(e["age"]) + " ago",
+             f"feed written {e['generated'][:16].replace('T', ' ')}",
+             STATUS["up"] if e["age"] < ewene_panel.STALE_WARN else STATUS["down"]),
+            ("Failed runs in a row", fails,
+             f"since {build.get('since')}" if fails else "alerts at 3", STATUS["down"] if fails else STATUS["up"]),
+            ("Website upload", upload, upload_note, STATUS.get(upload_state, T3)),
+        ] + ([("Last word from server", ewene_panel.age_words(e["beat_age"]) + " ago", "sent after every run",
+               STATUS["up"] if (e["beat_age"] or 0) < ewene_panel.STALE_WARN else STATUS["down"])]
+             if e["remote"] and e["beat_age"] is not None else []))
+        if e["state"] in ("down", "degraded") and e["detail"]:
+            (st.error if e["state"] == "down" else st.warning)(e["detail"])
+
+        st.markdown('<div class="sechead">What the feed holds</div>', unsafe_allow_html=True)
+        td, tot = e["today"], e["totals"]
+        names = [("maternal", "Maternal deaths"), ("neonatal", "Newborn deaths"), ("perinatal", "Perinatal deaths")]
+        tiles([(label, f"{tot.get(k) or 0:,}",
+                f"{td.get(k, {}).get('n', 0)} notified on {e['today_date']} · {td.get(k, {}).get('y', 0)} the day before")
+               for k, label in names]
+              + [("Facilities reporting", e["today_fac"], f"on {e['today_date']}")])
+
+        st.markdown('<div class="sechead">Recent runs</div>', unsafe_allow_html=True)
+        if e["remote"]:
+            for kind, label in (("build", "Pull and build"), ("push", "Website upload")):
+                s = e[kind]
+                st.markdown(f"**{label}:** last run {str(s.get('last_run') or 'not reported')[:16].replace('T', ' ')}, "
+                            f"last good run {str(s.get('last_ok') or 'not reported')[:16].replace('T', ' ')}"
+                            + (f". Last error: {s['why']}" if s.get("why") else ""))
+            st.markdown(f'<div class="note">Reads the health address on {e["source"]} every five minutes and changes '
+                        f'nothing. The watcher runs on the server and reports there after every run; its full log '
+                        f'stays on the server.</div>', unsafe_allow_html=True)
+        else:
+            if e["log"]:
+                st.code("\n".join(reversed(e["log"])), language=None)
+            else:
+                st.info("watch.log is empty.")
+            st.markdown(f'<div class="note">Reads {e["source"]} every minute and changes nothing. The watcher '
+                        f'runs hourly from the Windows task "EWENE Dashboard Watcher"; open the dashboard itself at '
+                        f'http://localhost:8778 when its preview server is running.</div>', unsafe_allow_html=True)
+
+    ewene_status()
+
+# ============================ LIVE BIRTHS TRACKER ============================
+with tab_births:
+
+    @st.fragment(run_every="60s")
+    def births_status():
+        """Re-reads the births tracker watcher's files every minute."""
+        b = births_panel.read()
+        if not b["found"] or b.get("age") is None:
+            st.warning(b["headline"])
+            return
+        build, tk = b["build"], b["tk"]
+        fails = int(build.get("fails") or 0)
+        band_live = b["band_age"] is not None and b["band_age"] < 180
+        tiles([
+            ("Live births tracker", pill(b["state"]), b["headline"], STATUS.get(b["state"], T3)),
+            ("Last good update", ewene_panel.age_words(b["age"]) + " ago",
+             f"feed written {str(b['generated'])[:16].replace('T', ' ')}",
+             STATUS["up"] if b["age"] < ewene_panel.STALE_WARN else STATUS["down"]),
+            ("Failed runs in a row", fails,
+             f"since {build.get('since')}" if fails else "alerts at 3", STATUS["down"] if fails else STATUS["up"]),
+            ("Red live band", "LIVE" if band_live else ("LATEST" if tk else "Hidden"),
+             (f"tracker figures {ewene_panel.age_words(b['band_age'])} old" if tk else "no tracker figures in the feed"),
+             STATUS["up"] if band_live else STATUS["down"]),
+            (("Website upload", "Not set up", "wp_config.json has not been filled in", T3) if not b["push_configured"]
+             else ("Website upload", pill("down"), f"{b['push']['fails']} failed in a row", STATUS["down"])
+             if int(b["push"].get("fails") or 0)
+             else ("Website upload", pill("up"), "last upload worked", STATUS["up"])),
+        ] + ([("Last word from server", ewene_panel.age_words(b["beat_age"]) + " ago", "sent after every run",
+               STATUS["up"] if (b["beat_age"] or 0) < ewene_panel.STALE_WARN else STATUS["down"])]
+             if b["remote"] and b["beat_age"] is not None else []))
+        if b["state"] in ("down", "degraded") and b["detail"]:
+            (st.error if b["state"] == "down" else st.warning)(b["detail"])
+
+        st.markdown('<div class="sechead">What the feed holds</div>', unsafe_allow_html=True)
+        tiles([
+            ("Births today", f"{tk.get('today') or 0:,}", f"EWENE tracker, {tk.get('date', 'n/a')}"),
+            ("This week", f"{tk.get('week') or 0:,}", f"{tk.get('lastweek') or 0:,} last week"),
+            ("This month", f"{tk.get('month') or 0:,}", f"tracker covers about {tk.get('cover', 'n/a')}% of facility births"),
+            ("Latest complete month", f"{b['latest_births'] or 0:,}", f"live births, MOH 711, {b['latest']}"),
+            ("Months held", b["months"], f"{b['first']} to {b['latest']} · collecting {b['collecting']}"),
+        ])
+
+        st.markdown('<div class="sechead">Recent runs</div>', unsafe_allow_html=True)
+        if b["remote"]:
+            for kind, label in (("build", "Pull and build"), ("push", "Website upload")):
+                s = b[kind]
+                st.markdown(f"**{label}:** last run {str(s.get('last_run') or 'not reported')[:16].replace('T', ' ')}, "
+                            f"last good run {str(s.get('last_ok') or 'not reported')[:16].replace('T', ' ')}"
+                            + (f". Last error: {s['why']}" if s.get("why") else ""))
+            st.markdown(f'<div class="note">Reads the health address on {b["source"]} every five minutes and changes '
+                        f'nothing. The watcher runs on the server and reports there after every run; its full log '
+                        f'stays on the server.</div>', unsafe_allow_html=True)
+        else:
+            if b["log"]:
+                st.code("\n".join(reversed(b["log"])), language=None)
+            else:
+                st.info("watch.log is empty.")
+            st.markdown(f'<div class="note">Reads {b["source"]} every minute and changes nothing. The watcher runs '
+                        f'hourly, at half past, from the scheduled task "Births Tracker Watcher".</div>',
+                        unsafe_allow_html=True)
+
+    births_status()
 
 st.markdown(f'<div class="note" style="margin-top:2rem;border-top:1px solid rgba(6,173,208,.15);'
             f'padding-top:.6rem">Will-O operations · reads logs/ in {ROOT.name} · '
